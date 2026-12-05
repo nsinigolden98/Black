@@ -1,0 +1,34 @@
+# BLACK database table map
+
+The canonical schema is defined in `supabase/BLACK_DATABASE_RESET_AND_REBUILD.sql`. The frontend uses the following tables and column names.
+
+| Table | Purpose | Important columns used by the app |
+|---|---|---|
+| `profiles` | One profile per authenticated account | `id`, `username`, `display_name`, `bio`, `avatar_url`, `is_private` |
+| `user_preferences` | Onboarding interests and appearance | `user_id`, `interests`, `theme` |
+| `posts` | User-created feed posts | `id`, `user_id`, `content`, `intent`, `category`, `created_at` |
+| `post_media` | Private image attachments for posts | `post_id`, `user_id`, `storage_path` |
+| `follows` | Accepted follow relationships | `follower_id`, `following_id` |
+| `follow_requests` | Requests to follow private profiles | `requester_id`, `target_id`, `status` |
+| `likes` | Post likes | `post_id`, `user_id` |
+| `comments` | Thoughts and replies on posts | `post_id`, `user_id`, `content`, `parent_comment_id` |
+| `bookmarks` | Saved posts | `user_id`, `post_id` |
+| `communities` | Community spaces | `name`, `slug`, `description`, `created_by`, `visibility` |
+| `community_members` | Community membership and role | `community_id`, `user_id`, `role` |
+| `community_posts` | Posts associated with communities | `community_id`, `post_id`, `created_by` |
+| `conversations` | Direct or group conversation container | `id`, `created_by`, `type`, `title` |
+| `conversation_members` | Conversation participants | `conversation_id`, `user_id`, `role` |
+| `messages` | Private messages | `conversation_id`, `sender_id`, `content`, `created_at` |
+| `notifications` | Activity notifications | `user_id`, `type`, `actor_id`, `entity_type`, `entity_id`, `message`, `read_at` |
+| `opportunities` | Opportunity Centre listings | `creator_id`, `title`, `description`, `type`, `status` |
+| `opportunity_responses` | Expressions of interest | `opportunity_id`, `user_id`, `message`, `status` |
+| `reports` | User-submitted moderation reports | `reporter_id`, `target_type`, `target_id`, `reason`, `status` |
+| `blocks` | User blocking relationships | `blocker_id`, `blocked_id` |
+
+## Naming rules that resolve the reported errors
+
+- Posts use `posts.user_id`. They do not use `author_id`.
+- Opportunities use `opportunities.creator_id` for the owner and `opportunities.type` for the listing type. They do not require a separate `opportunity_type` column.
+- Messages use `messages.sender_id`.
+- Profiles use `profiles.id`, which is the same UUID as `auth.users.id`.
+- The frontend calls `black_create_conversation(...)` to create a conversation and its participant rows together. It must not insert participant rows directly.

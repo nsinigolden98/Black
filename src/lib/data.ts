@@ -1,0 +1,7 @@
+import {requireSupabase} from './supabase';
+export async function getProfile(userId:string){const s=requireSupabase();const {data,error}=await s.from('profiles').select('*').eq('id',userId).maybeSingle();if(error)throw error;return data;}
+export async function updateProfile(userId:string, values:Record<string,unknown>){const s=requireSupabase();const {data,error}=await s.from('profiles').update(values).eq('id',userId).select().single();if(error)throw error;return data;}
+export async function uploadImage(file:File, userId:string, folder:string){const s=requireSupabase();if(!file.type.startsWith('image/'))throw new Error('Please choose an image file.');if(file.size>8*1024*1024)throw new Error('Images must be 8 MB or smaller.');const ext=file.name.split('.').pop()?.toLowerCase()||'jpg';const path=`${userId}/${folder}/${crypto.randomUUID()}.${ext}`;const {error}=await s.storage.from('black-media').upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;return {path};}
+export async function toggleLike(postId:string,userId:string,liked:boolean){const s=requireSupabase();const result=liked?await s.from('likes').delete().eq('post_id',postId).eq('user_id',userId):await s.from('likes').insert({post_id:postId,user_id:userId});if(result.error)throw result.error;}
+
+export async function signedMedia(path:string){const s=requireSupabase();const {data,error}=await s.storage.from('black-media').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;}
