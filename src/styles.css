@@ -5,3 +5,38 @@
 .comments-list{padding:12px 20px;max-height:55vh;overflow:auto}.comment-row{display:flex;gap:11px;padding:14px 0;border-bottom:1px solid var(--line)}.comment-row>div:last-child{min-width:0}.comment-row b{font-size:12px}.comment-row b small{font-weight:400;color:var(--muted);margin-left:5px}.comment-row p{font-size:13px;line-height:1.6;margin:6px 0;white-space:pre-wrap}.comment-row>div>small{font-size:10px;color:var(--muted)}
 .message-create-fields{display:grid;gap:6px;flex:1;min-width:0}.message-create-fields input{width:100%;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px;color:white;font-size:10px}.message-create-fields>button{justify-self:start;background:none;border:0;color:#82c2ff;font-size:10px;padding:0 2px}.message-create-fields>button.mode-active{color:#b1e2ff;font-weight:800}
 .community-card{display:flex;align-items:center;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line)}.community-info{flex:1;min-width:0}.community-info h2{font:700 15px Manrope;margin:0 0 6px}.community-info p{font-size:12px;color:#a5b2c3;margin:0 0 6px;line-height:1.5}.community-info small,.member-label{font-size:10px;color:var(--muted)}
+
+/* BLACK media previews, profile media, community detail and saved posts */
+.image-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.image-preview{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:12px;aspect-ratio:16/10;background:#070b12}
+.image-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.image-preview button{position:absolute;top:7px;right:7px;width:30px;height:30px;display:grid;place-items:center;border:1px solid #ffffff55;border-radius:50%;background:#07101dcc;color:#fff}
+.post-media img{display:block;width:100%;height:auto;max-height:620px;object-fit:contain;background:#05080e}
+.post-media{content-visibility:auto;contain-intrinsic-size:400px}
+.post-actions button.saved{color:#78baff}
+.load-more{display:flex;justify-content:center;padding:22px}
+.dismiss-notice{cursor:pointer;margin:10px 24px}
+.profile-avatar{overflow:hidden;background:#10243c}
+.profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.profile-cover{position:relative;background-size:cover;background-position:center}
+.cover-upload{position:absolute;right:14px;bottom:12px;display:flex;align-items:center;gap:7px;background:#07101ddd;color:#e7f3ff;cursor:pointer}
+.avatar-upload{position:absolute;left:104px;top:5px;display:flex;align-items:center;gap:6px;padding:7px 9px;cursor:pointer}
+.profile-edit-hint{margin-top:12px!important;font-size:12px!important}
+.profile-edit-hint a{color:var(--blue2)}
+.settings-hint{font-size:11px;margin:0}
+.delete-confirm{display:grid;gap:12px}
+.delete-confirm p{font-size:12px;color:#d6aeb5;margin:0}
+.delete-confirm input{max-width:320px;background:var(--panel);border:1px solid #713746;border-radius:9px;padding:11px;color:var(--text)}
+.delete-confirm>div{display:flex;flex-wrap:wrap;gap:9px}
+.community-open{display:flex;align-items:center;gap:14px;flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:0;color:inherit}
+.community-info small{display:flex;align-items:center;gap:5px}
+.community-detail-intro{margin:18px 24px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.community-detail-intro>p{font-size:13px;line-height:1.7;color:#b8c5d5;margin:0 0 14px}
+.community-detail-intro>div:not(.community-detail-actions){display:flex;flex-wrap:wrap;gap:15px;color:var(--muted);font-size:11px}
+.community-detail-intro>div span{display:flex;align-items:center;gap:6px}
+.community-detail-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+.community-feed-heading{padding:12px 24px;border-bottom:1px solid var(--line)}
+.community-feed-heading h2{display:flex;align-items:center;gap:8px;font:700 15px Manrope;margin:0}
+@media(max-width:700px){.image-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.community-detail-intro{margin:14px 17px;padding:16px}.community-detail-actions{align-items:flex-start;flex-direction:column}.cover-upload{right:9px;bottom:9px}.avatar-upload{left:99px}}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.community-post-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:11px;color:var(--muted)}
