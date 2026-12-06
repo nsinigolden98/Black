@@ -1,27 +1,36 @@
 import {NavLink,useNavigate} from 'react-router-dom';
-import {Home,Compass,Users,Lightbulb,Mail,Bell,UserRound,Settings,Plus,LogOut,Search,Bookmark} from 'lucide-react';
+import type {FormEvent} from 'react';
+import {Home,Compass,Users,Lightbulb,Mail,Bell,UserRound,Settings,LogOut,Search,Menu,Bookmark,BriefcaseBusiness, X} from 'lucide-react';
 import {useAuth} from '@/app/AuthProvider';
 import {requireSupabase} from '@/lib/supabase';
 import {signedMedia} from '@/lib/data';
 import {useEffect,useState,type ReactNode} from 'react';
-import {CreatePost} from '@/features/feed/CreatePost';
+import {disableCurrentPushToken} from '@/lib/push';
 
-const links=[['/',Home,'Home'],['/explore',Compass,'Explore'],['/communities',Users,'Communities'],['/opportunities',Lightbulb,'Opportunities'],['/messages',Mail,'Messages'],['/notifications',Bell,'Notifications'],['/bookmarks',Bookmark,'Saved'],['/profile',UserRound,'Profile'],['/settings',Settings,'Settings']] as const;
+const links=[['/',Home,'Home'],['/explore',Compass,'Explore'],['/communities',Users,'Communities'],['/opportunities',Lightbulb,'Opportunities'],['/messages',Mail,'Messages'],['/notifications',Bell,'Notifications'],['/profile',UserRound,'Profile'],['/settings',Settings,'Settings']] as const;
+const mobileLinks=[['/',Home,'Home'],['/explore',Compass,'Explore'],['/communities',Users,'Communities'],['/messages',Mail,'Messages']] as const;
 
 export function Shell({children}:{children:ReactNode}){
-  const{profile}=useAuth();const[composer,setComposer]=useState(false);const[avatar,setAvatar]=useState('');const nav=useNavigate();
+  const{profile,user}=useAuth();const[avatar,setAvatar]=useState('');const[search,setSearch]=useState('');const[menuOpen,setMenuOpen]=useState(false);const[unread,setUnread]=useState(0);const nav=useNavigate();
   useEffect(()=>{let active=true;if(profile?.avatar_path){void signedMedia(profile.avatar_path).then(url=>{if(active)setAvatar(url);}).catch(()=>setAvatar(''));}else setAvatar(profile?.avatar_url||'');return()=>{active=false;};},[profile?.avatar_path,profile?.avatar_url]);
-  async function logout(){await requireSupabase().auth.signOut();nav('/');}
-  const avatarContent=avatar?<img src={avatar} alt=""/>:profile?.display_name?.[0]||'B';
+  useEffect(()=>{if(!user)return;let active=true;let media:MediaQueryList|undefined;let onThemeChange:(()=>void)|undefined;const apply=(theme:string)=>{const resolved=theme==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;document.documentElement.dataset.theme=resolved;};void requireSupabase().from('user_preferences').select('theme').eq('user_id',user.id).maybeSingle().then(({data})=>{if(!active)return;const theme=data?.theme||'dark';apply(theme);if(theme==='system'){media=window.matchMedia('(prefers-color-scheme: dark)');onThemeChange=()=>apply('system');media.addEventListener('change',onThemeChange);}});return()=>{active=false;if(media&&onThemeChange)media.removeEventListener('change',onThemeChange);};},[user?.id]);
+  useEffect(()=>{if(!user)return;let channel:any;const refreshUnread=async()=>{const s=requireSupabase();const[{count},{data:prefs}]=await Promise.all([s.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null),s.from('notification_preferences').select('in_app_enabled').eq('user_id',user.id).maybeSingle()]);setUnread(prefs?.in_app_enabled===false?0:(count||0));};const load=async()=>{await refreshUnread();channel=requireSupabase().channel(`black-shell-notifications-${user.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:`user_id=eq.${user.id}`},()=>void refreshUnread()).subscribe();};const onPreferences=()=>void refreshUnread();window.addEventListener('black:notification-preferences-updated',onPreferences);void load();return()=>{window.removeEventListener('black:notification-preferences-updated',onPreferences);if(channel)void requireSupabase().removeChannel(channel);};},[user?.id]);
+  async function logout(){await disableCurrentPushToken().catch(()=>undefined);await requireSupabase().auth.signOut();nav('/');}
+  function submitSearch(event:FormEvent){event.preventDefault();if(search.trim())nav(`/explore?q=${encodeURIComponent(search.trim())}`);}
+  const avatarContent=avatar?<img src={avatar} alt=""/>:profile?.display_name?.[0]||' ';
   return <div className="app-shell">
-    <aside className="sidebar"><NavLink to="/" className="wordmark"><span className="brand-mark small">B</span><span>BLACK</span></NavLink>
-      <nav>{links.map(([to,Icon,label])=><NavLink key={to} to={to} end={to==='/'} className={({isActive})=>`nav-item ${isActive?'active':''}`}><Icon size={20}/><span>{label}</span></NavLink>)}</nav>
-      <button className="primary-button compose-wide" onClick={()=>setComposer(true)}><Plus size={18}/> Create a post</button>
-      <div className="sidebar-user"><div className="avatar">{avatarContent}</div><div className="user-meta"><b>{profile?.display_name||'Your profile'}</b><span>@{profile?.username||'member'}</span></div><button className="icon-button" title="Sign out" onClick={logout}><LogOut size={17}/></button></div>
+    <aside className="sidebar">
+      <NavLink to="/" className="wordmark" aria-label="BLACK home"><span className="brand-mark small" aria-hidden="true"/><span>BLACK</span></NavLink>
+      <NavLink to="/create" className="create-orb-link" aria-label="Create a post" title="Create a post"><span className="brand-orb"><i/></span><span>Create</span></NavLink>
+      <nav>{links.map(([to,Icon,label])=><NavLink key={to} to={to} end={to==='/'} className={({isActive})=>`nav-item ${isActive?'active':''}`}><Icon size={20}/><span>{label}</span>{label==='Notifications'&&unread>0&&<small className="nav-count">{unread>99?'99+':unread}</small>}</NavLink>)}</nav>
+      <div className="sidebar-user"><div className="avatar">{avatarContent}</div><div className="user-meta"><b>{profile?.display_name||'Your profile'}</b><span>@{profile?.username||'member'}</span></div><button className="icon-button" title="Sign out" onClick={()=>void logout()}><LogOut size={17}/></button></div>
     </aside>
-    <main className="main-column">{children}</main>
-    <aside className="right-rail"><div className="search-box"><Search size={17}/><input placeholder="Search BLACK" onKeyDown={event=>{if(event.key==='Enter')nav(`/explore?q=${encodeURIComponent(event.currentTarget.value)}`)}}/></div><section className="rail-card"><p className="eyebrow">THE BLACK IDEA</p><h3>Beyond the post.</h3><p>Turn what you share into feedback, collaborators, mentorship and real opportunities.</p><NavLink to="/opportunities" className="text-link">Explore possibilities →</NavLink></section><section className="rail-card muted-card"><h3>Build in public.</h3><p>Share the process, not just the polished result. Your next connection can start with one honest post.</p></section><p className="footer-note">BLACK · Ideas. People. Possibilities.</p></aside>
-    <nav className="mobile-nav">{links.map(([to,Icon,label])=><NavLink key={to} to={to} end={to==='/'} aria-label={label}><Icon size={21}/></NavLink>)}</nav>
-    {composer&&<CreatePost onClose={()=>setComposer(false)}/>}
+    <main className="main-column">
+      <header className="global-topbar"><form className="global-search" onSubmit={submitSearch}><Search size={18}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search people, posts, communities and opportunities" aria-label="Search BLACK"/><kbd>Enter</kbd></form><div className="global-actions"><button className="icon-button top-action" onClick={()=>nav('/notifications')} aria-label="Notifications"><Bell size={20}/>{unread>0&&<i className="notification-dot"/>}</button><button className="icon-button top-action" onClick={()=>nav('/profile')} aria-label="Profile"><UserRound size={20}/></button><button className={`icon-button top-action ${menuOpen?'active':''}`} onClick={()=>setMenuOpen(value=>!value)} aria-label="Open menu">{menuOpen?<X size={20}/>:<Menu size={20}/>}</button></div>{menuOpen&&<div className="global-menu">{[{label:'Profile',Icon:UserRound,path:'/profile'},{label:'Saved posts',Icon:Bookmark,path:'/profile?tab=saved'},{label:'Opportunities',Icon:BriefcaseBusiness,path:'/opportunities'},{label:'Settings',Icon:Settings,path:'/settings'}].map(({label,Icon,path})=><button key={label} onClick={()=>{setMenuOpen(false);nav(path);}}><Icon size={17}/>{label}</button>)}<button onClick={()=>void logout()}><LogOut size={17}/>Sign out</button></div>}</header>
+      {children}
+    </main>
+    <aside className="right-rail"><div className="rail-card founder-rail"><p className="eyebrow">THE FOUNDER NETWORK</p><h3>Your next connection could change everything.</h3><p>Meet builders, find collaborators, discover funding and share what you're creating.</p><NavLink to="/opportunities" className="text-link">Explore opportunities →</NavLink></div><section className="rail-card discover-rail"><h3>Explore BLACK</h3><NavLink to="/explore">People and ideas <span>→</span></NavLink><NavLink to="/communities">Founder communities <span>→</span></NavLink><NavLink to="/opportunities">Funding and opportunities <span>→</span></NavLink></section><section className="rail-card bluesea-rail"><span className="eyebrow">FROM THE BLACK ECOSYSTEM</span><h3>Discover BlueSea Mobile</h3><p>Explore digital services and opportunities from BlueSea Mobile.</p><a href="https://blueseamobile.com" target="_blank" rel="noreferrer">Visit BlueSea Mobile ↗</a></section><p className="footer-note">BLACK · Ideas. People. Possibilities.</p></aside>
+    <button className="mobile-create-orb" onClick={()=>nav('/create')} aria-label="Create a post"><span className="brand-orb"><i/></span></button>
+    <nav className="mobile-nav">{mobileLinks.map(([to,Icon,label])=><NavLink key={to} to={to} end={to==='/'} aria-label={label} className={({isActive})=>isActive?'active':''}><Icon size={21}/><span>{label}</span></NavLink>)}</nav>
   </div>;
 }

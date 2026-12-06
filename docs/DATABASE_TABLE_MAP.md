@@ -32,3 +32,9 @@ The canonical schema is defined in `supabase/BLACK_DATABASE_RESET_AND_REBUILD.sq
 - Messages use `messages.sender_id`.
 - Profiles use `profiles.id`, which is the same UUID as `auth.users.id`.
 - The frontend calls `black_create_conversation(...)` to create a conversation and its participant rows together. It must not insert participant rows directly.
+
+## Incremental migration added for the social/push upgrade
+
+Run `supabase/migrations/202612060001_black_social_and_push.sql` separately after the existing database rebuild has already been applied. It adds `notification_preferences`, `push_devices`, `post_reposts`, `post_mentions`, `muted_users`, `community_messages`, `verification_requests`, and the service-only `notification_delivery_queue`; adds the verified-profile fields; expands opportunity types; and creates notification triggers and the batched `black_community_stats` RPC. It also adds the conversation read-cursor update policy. It does not drop or rebuild existing tables.
+
+The incremental social migration also adds nullable `posts.quoted_post_id`, a self-reference to the original post for repost/quote timeline cards. Existing `posts.content`, `posts.user_id` and all original column names remain unchanged.

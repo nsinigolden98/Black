@@ -1,88 +1,76 @@
-import {useCallback, useEffect, useState, type ChangeEvent} from 'react';
-import {useParams, Link} from 'react-router-dom';
-import {useAuth} from '@/app/AuthProvider';
+import {useCallback,useEffect,useState,type ChangeEvent} from 'react';
+import {useParams,useSearchParams,Link} from 'react-router-dom';
 import {requireSupabase} from '@/lib/supabase';
-import {signedMedia, signedMediaMany, uploadImage, updateProfile, deleteStoredImage} from '@/lib/data';
-import {UserPlus, UserCheck, Share2, Camera, LoaderCircle} from 'lucide-react';
+import {signedMedia,signedMediaMany,uploadImage,updateProfile,deleteStoredImage} from '@/lib/data';
+import {UserPlus,UserCheck,Share2,Camera,LoaderCircle,CheckCircle2,ShieldBan,VolumeX} from 'lucide-react';
+import {useAuth} from '@/app/AuthProvider';
 
-export function ProfilePage() {
-  const {username} = useParams();
-  const {user, profile, refreshProfile} = useAuth();
-  const [person,setPerson]=useState<any>(null); const [posts,setPosts]=useState<any[]>([]);
-  const [following,setFollowing]=useState(false); const [pending,setPending]=useState(false);
-  const [followers,setFollowers]=useState(0); const [followingCount,setFollowingCount]=useState(0);
-  const [avatarUrl,setAvatarUrl]=useState(''); const [coverUrl,setCoverUrl]=useState('');
-  const [uploading,setUploading]=useState<'avatar'|'cover'|null>(null); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
+type ProfileTab='posts'|'replies'|'media'|'likes'|'saved';
+export function ProfilePage(){
+  const{username}=useParams();const{user,profile,refreshProfile}=useAuth();const[params,setParams]=useSearchParams();
+  const tab=(params.get('tab') as ProfileTab)||'posts';
+  const[person,setPerson]=useState<any>(null);const[posts,setPosts]=useState<any[]>([]);const[replies,setReplies]=useState<any[]>([]);const[followRequests,setFollowRequests]=useState<any[]>([]);const[following,setFollowing]=useState(false);const[pending,setPending]=useState(false);const[blocked,setBlocked]=useState(false);const[muted,setMuted]=useState(false);
+  const[followers,setFollowers]=useState(0);const[followingCount,setFollowingCount]=useState(0);const[postCount,setPostCount]=useState(0);const[avatarUrl,setAvatarUrl]=useState('');const[coverUrl,setCoverUrl]=useState('');
+  const[uploading,setUploading]=useState<'avatar'|'cover'|null>(null);const[error,setError]=useState('');const[notice,setNotice]=useState('');
   const own=!username||username===profile?.username;
-
-  const load = useCallback(async () => {
-    if (!user) return;
-    setError('');
-    try {
-      const s=requireSupabase();
-      let current=profile;
+  const selectedTab:ProfileTab=(!own&&(tab==='likes'||tab==='saved'))?'posts':(['posts','replies','media','likes','saved'].includes(tab)?tab:'posts');
+  const load=useCallback(async()=>{
+    if(!user)return;setError('');
+    try{
+      const s=requireSupabase();let current=profile;
       if(!own){const{data,error}=await s.from('profiles').select('*').eq('username',username).single();if(error)throw error;current=data;}
-      setPerson(current); if(!current)return;
-      const [{data:rows,error:postError},{count:f},{count:fl}] = await Promise.all([
-        s.from('posts').select('*,likes(user_id),comments(id),post_media(id,storage_path)').eq('user_id',current.id).order('created_at',{ascending:false}).limit(20),
+      setPerson(current);if(!current)return;
+      let postIds:string[]|null=null;
+      if(selectedTab==='replies'){
+        const{data:comments,error:commentsError}=await s.from('comments').select('id,post_id,content,created_at').eq('user_id',current.id).order('created_at',{ascending:false}).limit(40);if(commentsError)throw commentsError;
+        const replyPostIds=[...new Set((comments||[]).map(row=>row.post_id))];const{data:parentPosts}=replyPostIds.length?await s.from('posts').select('id,user_id,content').in('id',replyPostIds):{data:[]};const authorIds=[...new Set((parentPosts||[]).map(row=>row.user_id))];const{data:authors}=authorIds.length?await s.from('profiles').select('id,username,display_name').in('id',authorIds):{data:[]};const authorMap=new Map((authors||[]).map(author=>[author.id,author]));const postMap=new Map((parentPosts||[]).map(post=>[post.id,{...post,profiles:authorMap.get(post.user_id)}]));setReplies((comments||[]).filter(row=>postMap.has(row.post_id)).map(row=>({...row,parentPost:postMap.get(row.post_id)})));postIds=[];
+      }else setReplies([]);
+      if(selectedTab==='saved'||selectedTab==='likes'){
+        if(!own){setPosts([]);return;}
+        const table=selectedTab==='saved'?'bookmarks':'likes';const{data,error}=await s.from(table).select('post_id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(40);if(error)throw error;
+        postIds=(data||[]).map(row=>row.post_id);
+      }
+      let rows:any[]=[];
+      if(postIds===null||postIds.length){let query=s.from('posts').select('*,likes(user_id),comments(id),post_media(id,storage_path)').order('created_at',{ascending:false}).limit(40);if(postIds!==null)query=query.in('id',postIds);else query=query.eq('user_id',current.id);const{data,error:postError}=await query;if(postError)throw postError;rows=data||[];}
+      const filtered=selectedTab==='media'?(rows||[]).filter(post=>(post.post_media||[]).length>0):(rows||[]);
+      const quoteIds=[...new Set(filtered.map(post=>post.quoted_post_id).filter(Boolean))] as string[];
+      const{data:quotedRows}=quoteIds.length?await s.from('posts').select('id,user_id,content,created_at').in('id',quoteIds):{data:[]};
+      const quoteAuthorIds=[...new Set((quotedRows||[]).map(post=>post.user_id))];const{data:quotePeople}=quoteAuthorIds.length?await s.from('profiles').select('id,username,display_name').in('id',quoteAuthorIds):{data:[]};const quotePeopleMap=new Map((quotePeople||[]).map(person=>[person.id,person]));const quoteMap=new Map((quotedRows||[]).map(post=>[post.id,{...post,profiles:quotePeopleMap.get(post.user_id)}]));
+      const mediaRows=filtered.flatMap(post=>post.post_media||[]);const mediaUrls=mediaRows.length?await signedMediaMany(mediaRows.map((media:any)=>media.storage_path)):[];let mediaIndex=0;
+      setPosts(filtered.map(post=>({...post,quotedPost:post.quoted_post_id?quoteMap.get(post.quoted_post_id):undefined,post_media:(post.post_media||[]).map((media:any)=>({...media,url:mediaUrls[mediaIndex++]}))})));
+      const[{count:f},{count:fl},{count:pc}]=await Promise.all([
         s.from('follows').select('*',{count:'exact',head:true}).eq('following_id',current.id),
-        s.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',current.id)
-      ]);
-      if(postError)throw postError;
-      const mediaRows=(rows||[]).flatMap(post=>post.post_media||[]);const mediaUrls=await signedMediaMany(mediaRows.map((media:any)=>media.storage_path));let mediaIndex=0;const hydrated=(rows||[]).map(post=>({...post,post_media:(post.post_media||[]).map((media:any)=>({...media,url:mediaUrls[mediaIndex++]}))}));
-      setPosts(hydrated);setFollowers(f||0);setFollowingCount(fl||0);
-      setAvatarUrl(current.avatar_path?await signedMedia(current.avatar_path):current.avatar_url||'');
-      setCoverUrl(current.cover_path?await signedMedia(current.cover_path):'');
-      if(!own){const[{data:follow},{data:request}]=await Promise.all([
+        s.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',current.id),
+        s.from('posts').select('id',{count:'exact',head:true}).eq('user_id',current.id)
+      ]);setFollowers(f||0);setFollowingCount(fl||0);setPostCount(pc||0);
+      setAvatarUrl(current.avatar_path?await signedMedia(current.avatar_path):current.avatar_url||'');setCoverUrl(current.cover_path?await signedMedia(current.cover_path):'');
+      if(own){const{data:requests,error:requestError}=await s.from('follow_requests').select('id,requester_id,created_at').eq('target_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(30);if(requestError)throw requestError;const requesterIds=(requests||[]).map(row=>row.requester_id);const{data:requesters}=requesterIds.length?await s.from('profiles').select('id,username,display_name,avatar_url').in('id',requesterIds):{data:[]};const byRequester=new Map((requesters||[]).map(person=>[person.id,person]));setFollowRequests((requests||[]).map(row=>({...row,profiles:byRequester.get(row.requester_id)})));}
+      if(!own){const[{data:follow},{data:request},{data:block},{data:mute}]=await Promise.all([
         s.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',current.id).maybeSingle(),
-        s.from('follow_requests').select('id').eq('requester_id',user.id).eq('target_id',current.id).eq('status','pending').maybeSingle()
-      ]);setFollowing(!!follow);setPending(!!request);}
+        s.from('follow_requests').select('id').eq('requester_id',user.id).eq('target_id',current.id).eq('status','pending').maybeSingle(),
+        s.from('blocks').select('blocked_id').eq('blocker_id',user.id).eq('blocked_id',current.id).maybeSingle(),
+        s.from('muted_users').select('muted_id').eq('muter_id',user.id).eq('muted_id',current.id).maybeSingle()
+      ]);setFollowing(!!follow);setPending(!!request);setBlocked(!!block);setMuted(!!mute);}
     }catch(err){setError(err instanceof Error?err.message:'Could not load profile.');}
-  },[username,user?.id,profile?.id,profile?.username,own]);
+  },[username,user?.id,profile?.id,profile?.username,own,selectedTab]);
   useEffect(()=>{void load();},[load]);
-
-  async function upload(kind:'avatar'|'cover',event:ChangeEvent<HTMLInputElement>){
-    const file=event.target.files?.[0];event.target.value='';if(!file||!user||!person)return;
-    setUploading(kind);setError('');setNotice('');
-    try{
-      const field=kind==='avatar'?'avatar_path':'cover_path';
-      const result=await uploadImage(file,user.id,kind==='avatar'?'avatars':'covers');
-      const oldPath=person[field] as string|null;
-      const updated=await updateProfile(user.id,{[field]:result.path,...(kind==='avatar'?{avatar_url:null}:{})});
-      if(oldPath)await deleteStoredImage(oldPath).catch(()=>undefined);
-      setPerson(updated);if(kind==='avatar')setAvatarUrl(await signedMedia(result.path));else setCoverUrl(await signedMedia(result.path));
-      await refreshProfile();setNotice(kind==='avatar'?'Profile picture updated.':'Cover image updated.');
-    }catch(err){setError(err instanceof Error?err.message:'Image upload failed.');}
-    finally{setUploading(null);}
-  }
-
-  async function toggleFollow(){
-    if(!person||own||!user)return;
-    try{
-      const s=requireSupabase();
-      if(following){const{error}=await s.from('follows').delete().eq('follower_id',user.id).eq('following_id',person.id);if(error)throw error;setFollowing(false);setFollowers(value=>Math.max(0,value-1));}
-      else if(person.is_private){const{data:existing,error:checkError}=await s.from('follow_requests').select('id').eq('requester_id',user.id).eq('target_id',person.id).eq('status','pending').maybeSingle();if(checkError)throw checkError;if(!existing){const{error}=await s.from('follow_requests').insert({requester_id:user.id,target_id:person.id,status:'pending'});if(error)throw error;}setPending(true);}
-      else{const{error}=await s.from('follows').insert({follower_id:user.id,following_id:person.id});if(error)throw error;setFollowing(true);setFollowers(value=>value+1);}
-    }catch(err){setError(err instanceof Error?err.message:'Could not update follow status.');}
-  }
-
+  async function upload(kind:'avatar'|'cover',event:ChangeEvent<HTMLInputElement>){const file=event.target.files?.[0];event.target.value='';if(!file||!user||!person)return;setUploading(kind);setError('');setNotice('');try{const field=kind==='avatar'?'avatar_path':'cover_path';const result=await uploadImage(file,user.id,kind==='avatar'?'avatars':'covers');const oldPath=person[field] as string|null;const updated=await updateProfile(user.id,{[field]:result.path,...(kind==='avatar'?{avatar_url:null}:{})});if(oldPath)await deleteStoredImage(oldPath).catch(()=>undefined);setPerson(updated);if(kind==='avatar')setAvatarUrl(await signedMedia(result.path));else setCoverUrl(await signedMedia(result.path));await refreshProfile();setNotice('Profile image updated.');}catch(err){setError(err instanceof Error?err.message:'Image upload failed.');}finally{setUploading(null);}}
+  async function respondToFollowRequest(id:string,status:'accepted'|'declined'){if(!user)return;const{error}=await requireSupabase().from('follow_requests').update({status}).eq('id',id).eq('target_id',user.id);if(error)setError(error.message);else{setFollowRequests(current=>current.filter(request=>request.id!==id));if(status==='accepted')setFollowers(value=>value+1);}}
+  async function toggleFollow(){if(!person||own||!user)return;try{const s=requireSupabase();if(following){const{error}=await s.from('follows').delete().eq('follower_id',user.id).eq('following_id',person.id);if(error)throw error;setFollowing(false);setFollowers(value=>Math.max(0,value-1));}else if(person.is_private){const{data:existing,error:checkError}=await s.from('follow_requests').select('id').eq('requester_id',user.id).eq('target_id',person.id).eq('status','pending').maybeSingle();if(checkError)throw checkError;if(!existing){const{error}=await s.from('follow_requests').insert({requester_id:user.id,target_id:person.id,status:'pending'});if(error)throw error;}setPending(true);}else{const{error}=await s.from('follows').insert({follower_id:user.id,following_id:person.id});if(error)throw error;setFollowing(true);setFollowers(value=>value+1);}}catch(err){setError(err instanceof Error?err.message:'Could not update follow status.');}}
+  async function toggleBlock(){if(!person||!user||own)return;try{const s=requireSupabase();if(blocked){const{error}=await s.from('blocks').delete().eq('blocker_id',user.id).eq('blocked_id',person.id);if(error)throw error;setBlocked(false);}else{const{error}=await s.from('blocks').insert({blocker_id:user.id,blocked_id:person.id});if(error)throw error;setBlocked(true);setFollowing(false);}setNotice(blocked?'Account unblocked.':'Account blocked.');}catch(err){setError(err instanceof Error?err.message:'Could not update block settings.');}}
+  async function toggleMute(){if(!person||!user||own)return;try{const s=requireSupabase();if(muted){const{error}=await s.from('muted_users').delete().eq('muter_id',user.id).eq('muted_id',person.id);if(error)throw error;setMuted(false);}else{const{error}=await s.from('muted_users').insert({muter_id:user.id,muted_id:person.id});if(error)throw error;setMuted(true);}setNotice(muted?'Account unmuted.':'Account muted.');}catch(err){setError(err instanceof Error?err.message:'Could not update mute settings.');}}
   async function shareProfile(){if(!person)return;const url=`${window.location.origin}/profile/${person.username}`;try{if(navigator.share)await navigator.share({title:`${person.display_name} on BLACK`,url});else{await navigator.clipboard.writeText(url);setNotice('Profile link copied.');}}catch(err){if(err instanceof Error&&err.name!=='AbortError')setError('Could not share this profile.');}}
-
   if(!person&&!error)return <div className="loading-state"><LoaderCircle className="spin"/> Loading profile…</div>;
-  return <><header className="page-header"><div><p className="eyebrow">{own?'YOUR SPACE':'BLACK MEMBER'}</p><h1>Profile</h1></div>{person&&<button className="secondary-button" onClick={()=>void shareProfile()}><Share2 size={15}/> Share profile</button>}</header>
+  const tabs:[ProfileTab,string][]=[['posts','Posts'],['replies','Replies'],['media','Media'],...(own?[['likes','Likes'],['saved','Saved']] as [ProfileTab,string][]:[])];
+  return <><header className="page-header"><div><p className="eyebrow">{own?'YOUR FOUNDER PROFILE':'BLACK MEMBER'}</p><h1>{person?.display_name||'Profile'}</h1></div>{person&&<button className="secondary-button" onClick={()=>void shareProfile()}><Share2 size={15}/> Share</button>}</header>
     {error&&<p className="inline-error">{error}</p>}{notice&&<p className="form-success">{notice}</p>}
-    {person&&<><section className="profile-hero">
-      <div className="profile-cover" style={coverUrl?{backgroundImage:`linear-gradient(#07101a30,#07101a70),url("${coverUrl}")`}:undefined}>
-        {own&&<label className="cover-upload secondary-button"><Camera size={15}/>{uploading==='cover'?'Uploading…':'Edit cover'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={event=>void upload('cover',event)}/></label>}
-      </div>
-      <div className="profile-details">
-        <div className="avatar profile-avatar">{avatarUrl?<img src={avatarUrl} alt={`${person.display_name} profile`} loading="lazy"/>:person.display_name?.[0]||'B'}</div>
-        {own?<label className="avatar-upload secondary-button"><Camera size={15}/>{uploading==='avatar'?'Uploading…':'Edit picture'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={event=>void upload('avatar',event)}/></label>:<button className="secondary-button follow-button" onClick={()=>void toggleFollow()}>{following?<><UserCheck size={16}/> Following</>:pending?'Requested':<><UserPlus size={16}/> {person.is_private?'Request to follow':'Follow'}</>}</button>}
-        <h2>{person.display_name}</h2><p className="muted">@{person.username}</p><p>{person.bio||'Still writing this story.'}</p>
-        <div className="profile-stats"><span><b>{posts.length}</b> posts</span><span><b>{followers}</b> followers</span><span><b>{followingCount}</b> following</span></div>
-        {own&&<p className="profile-edit-hint"><Link to="/settings">Edit your profile details in Settings</Link></p>}
-      </div>
-    </section>
-    <div className="profile-posts">{posts.length?posts.map(post=><article className="post-card" key={post.id}><p className="post-content">{post.content}</p>{post.post_media?.length>0&&<div className="post-media">{post.post_media.map((media:any)=><img key={media.id} src={media.url} alt="Post attachment" loading="lazy" decoding="async"/>)}</div>}<small className="muted">{new Date(post.created_at).toLocaleDateString()} · {post.likes?.length||0} likes</small></article>):<div className="empty-state"><h2>No posts yet.</h2><p>When this person shares something, it will appear here.</p></div>}</div></>}
+    {person&&<><section className="profile-hero profile-centered"><div className="profile-cover" style={coverUrl?{backgroundImage:`linear-gradient(#07101a30,#07101a70),url("${coverUrl}")`}:undefined}>{own&&<label className="cover-upload secondary-button"><Camera size={15}/>{uploading==='cover'?'Uploading…':'Edit cover'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={event=>void upload('cover',event)}/></label>}</div>
+      <div className="profile-details"><div className="avatar profile-avatar">{avatarUrl?<img src={avatarUrl} alt={`${person.display_name} profile`} loading="lazy"/>:person.display_name?.[0]||' '}</div>{own?<label className="avatar-upload secondary-button"><Camera size={15}/>{uploading==='avatar'?'Uploading…':'Edit picture'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={event=>void upload('avatar',event)}/></label>:<button className="secondary-button follow-button" onClick={()=>void toggleFollow()}>{following?<><UserCheck size={16}/> Following</>:pending?'Requested':<><UserPlus size={16}/> {person.is_private?'Request to follow':'Follow'}</>}</button>} {!own&&<div className="profile-safety-actions"><button className="secondary-button" onClick={()=>void toggleMute()}><VolumeX size={14}/>{muted?'Unmute':'Mute'}</button><button className="secondary-button" onClick={()=>void toggleBlock()}><ShieldBan size={14}/>{blocked?'Unblock':'Block'}</button></div>}
+        <h2>{person.display_name} {person.is_verified&&<CheckCircle2 className="verified-mark" size={17}/>}</h2><p className="muted">@{person.username}</p><p>{person.bio||'Building something worth sharing.'}</p><div className="profile-stats"><span><b>{postCount}</b> posts</span><span><b>{followers}</b> followers</span><span><b>{followingCount}</b> following</span></div>{own&&<p className="profile-edit-hint"><Link to="/settings">Edit profile and username in Settings</Link></p>}
+      </div></section>
+      {own&&followRequests.length>0&&<section className="follow-requests-panel"><h2>Follow requests <span>{followRequests.length}</span></h2>{followRequests.map(request=><div className="follow-request-row" key={request.id}><div className="avatar">{request.profiles?.display_name?.[0]||' '}</div><div><b>{request.profiles?.display_name||'BLACK member'}</b><small>@{request.profiles?.username||'member'}</small></div><button className="secondary-button" onClick={()=>void respondToFollowRequest(request.id,'declined')}>Decline</button><button className="primary-button" onClick={()=>void respondToFollowRequest(request.id,'accepted')}>Accept</button></div>)}</section>}
+      <nav className="profile-tabs" aria-label="Profile content">{tabs.map(([value,label])=><button key={value} className={selectedTab===value?'selected':''} onClick={()=>setParams(value==='posts'?{}:{tab:value})}>{label}</button>)}</nav>
+      <div className="profile-posts">{selectedTab==='replies'?(replies.length?replies.map(reply=><article className="post-card profile-reply-card" key={reply.id}><p className="post-content">{reply.content}</p><small className="muted">Reply to {reply.parentPost.profiles?.display_name||'a BLACK member'}’s post</small><blockquote>{reply.parentPost.content}</blockquote></article>):<div className="empty-state"><h2>No replies yet.</h2><p>Your conversations on other posts will appear here.</p></div>):(posts.length?posts.map(post=><article className="post-card" key={post.id}>{post.intent!=='Repost'&&<p className="post-content">{post.content}</p>}{post.quotedPost&&<div className="quoted-post-card"><b>{post.quotedPost.profiles?.display_name||'BLACK member'} <small>@{post.quotedPost.profiles?.username||'member'}</small></b><p>{post.quotedPost.content}</p></div>}{post.post_media?.length>0&&<div className="post-media">{post.post_media.map((media:any)=><img key={media.id} src={media.url} alt="Post attachment" loading="lazy" decoding="async"/>)}</div>}<small className="muted">{new Date(post.created_at).toLocaleDateString()} · {post.likes?.length||0} likes</small></article>):<div className="empty-state"><h2>{selectedTab==='saved'?'No saved posts yet.':selectedTab==='likes'?'No liked posts yet.':selectedTab==='media'?'No media yet.':'No posts yet.'}</h2><p>{own?'Your activity will appear here.':'When this person shares something, it will appear here.'}</p></div>)}</div>
+    </>}
   </>;
 }
