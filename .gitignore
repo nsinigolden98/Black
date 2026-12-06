@@ -1,10 +1,29 @@
-node_modules
-dist
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Local tooling and editor files
 .DS_Store
-*.keystore
-*.jks
-android/.gradle
-android/local.properties
+.vscode/
+.idea/
+
+# Test and coverage output
+coverage/
+
+# Capacitor native projects (only if removing native apps for now)
+android/
+ios/
