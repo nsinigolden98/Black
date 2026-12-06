@@ -3,9 +3,9 @@ const config: CapacitorConfig = {
   appId: 'com.blueseamobile.black',
   appName: 'BLACK',
   webDir: 'dist',
-  android: { allowMixedContent: false, captureInput: true, backgroundColor: '#080b12' },
+  android: { allowMixedContent: false, captureInput: true, backgroundColor: '#05020d' },
   plugins: {
-    SplashScreen: { launchShowDuration: 0, backgroundColor: '#080b12' },
+    SplashScreen: { launchShowDuration: 900, launchAutoHide: true, backgroundColor: '#05020d', androidScaleType: 'CENTER_CROP' },
     PushNotifications: { presentationOptions: ['badge', 'sound', 'alert', 'banner', 'list'] }
   }
 };

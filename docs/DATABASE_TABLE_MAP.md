@@ -38,3 +38,8 @@ The canonical schema is defined in `supabase/BLACK_DATABASE_RESET_AND_REBUILD.sq
 Run `supabase/migrations/202612060001_black_social_and_push.sql` separately after the existing database rebuild has already been applied. It adds `notification_preferences`, `push_devices`, `post_reposts`, `post_mentions`, `muted_users`, `community_messages`, `verification_requests`, and the service-only `notification_delivery_queue`; adds the verified-profile fields; expands opportunity types; and creates notification triggers and the batched `black_community_stats` RPC. It also adds the conversation read-cursor update policy. It does not drop or rebuild existing tables.
 
 The incremental social migration also adds nullable `posts.quoted_post_id`, a self-reference to the original post for repost/quote timeline cards. Existing `posts.content`, `posts.user_id` and all original column names remain unchanged.
+
+
+## Additional production migration
+
+Run `supabase/migrations/202612060002_black_platform_production.sql` after the existing social/push migration. It adds platform admin roles/settings/audit logs, account status and content moderation fields, app release metadata, download-start events and app reviews; it also ensures preference rows exist and corrects the `user_preferences.user_id` upsert grant. This is additive and does not replace or rerun the database rebuild. Configure `initial_owner_email` in that migration before running it.
