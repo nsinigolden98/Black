@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {useAuth} from './AuthProvider';
 import {Shell} from '@/components/Shell';
 import {AuthPage} from '@/features/auth/AuthPage';
+import {LandingPage} from '@/features/public/LandingPage';
 import {FeedPage} from '@/features/feed/FeedPage';
 import {CreatePost} from '@/features/feed/CreatePost';
 import {ExplorePage} from '@/features/explore/ExplorePage';
@@ -27,12 +28,15 @@ export default function App(){
  if(loading||!minimumSplashDone)return <div className="boot-screen"><img src="/brand/black-splash-animated.svg" alt="BLACK — Innovation Platform loading"/></div>;
  if(user&&profile&&profile.account_status&&profile.account_status!=='active')return <AccountRestricted/>;
  return <Routes>
+  <Route path="/" element={user?(profile?.username?<Shell><FeedPage/></Shell>:<OnboardingPage/>):<LandingPage/>}/>
+  <Route path="/login" element={user?<Navigate to="/" replace/>:<AuthPage initialMode="login"/>}/>
+  <Route path="/signup" element={user?<Navigate to="/" replace/>:<AuthPage initialMode="signup"/>}/>
   <Route path="/download" element={<DownloadPage/>}/>
   <Route path="/privacy" element={<LegalPage/>}/>
   <Route path="/terms" element={<LegalPage/>}/>
-  <Route path="/admin" element={user?<Shell><AdminPage/></Shell>:<AuthPage/>}/>
-  <Route path="*" element={!user?<AuthPage/>:!profile?.username?<OnboardingPage/>:<Shell><AuthenticatedRoutes/></Shell>}/>
+  <Route path="/admin" element={user?(profile?.username?<Shell><AdminPage/></Shell>:<OnboardingPage/>):<Navigate to="/login?next=%2Fadmin" replace/>}/>
+  <Route path="*" element={!user?<Navigate to="/" replace/>:!profile?.username?<OnboardingPage/>:<Shell><AuthenticatedRoutes/></Shell>}/>
  </Routes>;
 }
-function AuthenticatedRoutes(){return <Routes><Route path="/" element={<FeedPage/>}/><Route path="/create" element={<CreatePost/>}/><Route path="/post/:postId" element={<PostRoute/>}/><Route path="/bookmarks" element={<Navigate to="/profile?tab=saved" replace/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/communities" element={<CommunitiesPage/>}/><Route path="/opportunities" element={<OpportunitiesPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/profile/:username" element={<ProfilePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes>}
+function AuthenticatedRoutes(){return <Routes><Route path="/home" element={<FeedPage/>}/><Route path="/create" element={<CreatePost/>}/><Route path="/post/:postId" element={<PostRoute/>}/><Route path="/bookmarks" element={<Navigate to="/profile?tab=saved" replace/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/communities" element={<CommunitiesPage/>}/><Route path="/opportunities" element={<OpportunitiesPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/profile/:username" element={<ProfilePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes>}
 function PostRoute(){const{postId}=useParams();return <FeedPage postId={postId}/>;}

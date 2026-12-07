@@ -21,6 +21,9 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
   const [error,setError]=useState('');
   const [cameraOpen,setCameraOpen]=useState(false);
   const [cameraError,setCameraError]=useState('');
+  const [mentionOpen,setMentionOpen]=useState(false);
+  const [mentionSearch,setMentionSearch]=useState('');
+  const [mentionResults,setMentionResults]=useState<Array<{id:string;username:string;display_name:string}>>([]);
   const videoRef=useRef<HTMLVideoElement>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const previewUrls=useRef<string[]>([]);
@@ -28,6 +31,8 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
   const cameraFallbackRef=useRef<HTMLInputElement>(null);
 
   useEffect(()=>()=>{previewUrls.current.forEach(URL.revokeObjectURL);streamRef.current?.getTracks().forEach(track=>track.stop());},[]);
+  useEffect(()=>{let active=true;const search=async()=>{const term=mentionSearch.trim().replace(/^@/,'');if(!mentionOpen||term.length<2){setMentionResults([]);return;}const{data,error}=await requireSupabase().from('profiles').select('id,username,display_name').ilike('username',`${term}%`).limit(6);if(active&&!error)setMentionResults((data||[]) as Array<{id:string;username:string;display_name:string}>);};void search();return()=>{active=false;};},[mentionSearch,mentionOpen]);
+  function insertMention(username:string){setContent(current=>`${current}${current&&!current.endsWith(' ')?' ':''}@${username} `);setMentionSearch('');setMentionResults([]);setMentionOpen(false);}
   async function openCamera(){
     setCameraError('');
     if(!navigator.mediaDevices?.getUserMedia){cameraFallbackRef.current?.click();return;}
@@ -61,6 +66,8 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
       const uploads=[] as Awaited<ReturnType<typeof uploadImage>>[];for(const item of files){const uploaded=await uploadImage(item.file,user.id,'posts');uploads.push(uploaded);uploadedPaths.push(uploaded.path);}
       if(uploads.length){const{error:mediaError}=await s.from('post_media').insert(uploads.map(item=>({post_id:post.id,user_id:user.id,storage_path:item.path})));if(mediaError)throw mediaError;}
       if(communityId){const{error:communityError}=await s.from('community_posts').insert({community_id:communityId,post_id:post.id,created_by:user.id});if(communityError)throw communityError;}
+      const mentionedHandles=[...new Set(Array.from(content.matchAll(/@([a-z0-9_]{3,24})/gi),match=>match[1].toLowerCase()))];
+      if(mentionedHandles.length){const{error:mentionError}=await s.rpc('black_add_post_mentions',{p_post_id:post.id,p_usernames:mentionedHandles});if(mentionError)throw mentionError;}
       navigate(communityId?'/communities':'/',{replace:true});
     }catch(err){if(postId)await requireSupabase().from('posts').delete().eq('id',postId);if(uploadedPaths.length)await requireSupabase().storage.from('black-media').remove(uploadedPaths);setError(err instanceof Error?err.message:'Post could not be published.');}
     finally{setBusy(false);}
@@ -72,6 +79,7 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
         <div className="create-author"><div className="avatar">{profile?.display_name?.[0]||' '}</div><div><b>{profile?.display_name||'Your profile'}</b><small>@{profile?.username||'member'} · Public audience</small></div></div>
         <label className="create-intent-label">WHAT ARE YOU SHARING?<select value={intent} onChange={event=>setIntent(event.target.value)}>{intents.map(item=><option key={item}>{item}</option>)}</select></label>
         <textarea className="create-post-textarea" value={content} onChange={event=>setContent(event.target.value)} placeholder="Share an idea, a milestone, a challenge, a question or an opportunity…" rows={9} maxLength={12000}/>
+        <div className="create-composer-tools"><button type="button" className="secondary-button" onClick={()=>setMentionOpen(value=>!value)}>@ Mention people</button>{mentionOpen&&<div className="mention-picker"><input value={mentionSearch} onChange={event=>setMentionSearch(event.target.value)} placeholder="Search username…" autoComplete="off"/>{mentionResults.map(person=><button type="button" key={person.id} onClick={()=>insertMention(person.username)}><b>{person.display_name}</b><span>@{person.username}</span></button>)}{mentionSearch.trim().length>=2&&!mentionResults.length&&<small>No matching accounts found.</small>}</div>}<span>Use @username to mention a person in your post.</span></div>
         <div className="create-character-count">{content.length.toLocaleString()} / 12,000</div>
         {files.length>0&&<div className="image-preview-grid">{files.map((item,index)=><div className="image-preview" key={item.url}><img src={item.url} alt={`Attachment ${index+1} preview`}/><button type="button" onClick={()=>removeFile(index)} aria-label="Remove image"><Trash2 size={15}/></button></div>)}</div>}
         {cameraOpen&&<div className="camera-capture"><video ref={videoRef} autoPlay playsInline muted/><div><button type="button" className="primary-button" onClick={capturePhoto}><Camera size={17}/> Capture photo</button><button type="button" className="secondary-button" onClick={closeCamera}><X size={16}/> Close camera</button></div></div>}

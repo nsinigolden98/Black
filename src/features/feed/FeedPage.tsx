@@ -1,11 +1,12 @@
 import type {FormEvent} from 'react';
 import {useCallback, useEffect, useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
-import {Heart, MessageCircle, Bookmark, Plus, Image as ImageIcon, LoaderCircle, X, Send, Share2, Repeat2, MessageSquareQuote} from 'lucide-react';
+import {Heart, MessageCircle, Bookmark, LoaderCircle, X, Send, Share2, Repeat2, MessageSquareQuote} from 'lucide-react';
 import {useAuth} from '@/app/AuthProvider';
 import {requireSupabase} from '@/lib/supabase';
 import {toggleLike, toggleBookmark, signedMediaMany} from '@/lib/data';
 import type {Post} from '@/types/database';
+import {VerifiedBadge} from '@/components/VerifiedBadge';
 
 const PAGE_SIZE = 15;
 type FeedPost = Post & {saved?: boolean; reposted?: boolean; repostCount?: number; quoted_post_id?:string|null; quotedPost?:any};
@@ -63,7 +64,7 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
       if (repostError) throw repostError;
       if (quotedError) throw quotedError;
       const authorIds=[...new Set([...rows.map(post=>post.user_id),...(quotedRows||[]).map(post=>post.user_id)])];
-      const{data:profiles,error:profileError}=authorIds.length?await s.from('profiles').select('id,username,display_name,avatar_url,avatar_path,is_private').in('id',authorIds):{data:[],error:null};
+      const{data:profiles,error:profileError}=authorIds.length?await s.from('profiles').select('id,username,display_name,avatar_url,avatar_path,is_private,is_verified').in('id',authorIds):{data:[],error:null};
       if(profileError)throw profileError;
       const profileMap = new Map((profiles || []).map(person => [person.id, person]));
       const quotedPostMap=new Map((quotedRows||[]).map(post=>[post.id,{...post,profiles:profileMap.get(post.user_id)}]));
@@ -82,7 +83,17 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
         quotedPost:post.quoted_post_id?quotedPostMap.get(post.quoted_post_id):undefined,
         post_media: (post.post_media || []).map(media => ({...media, url: mediaUrls[mediaIndex++]}))
       }));
-      setPosts(current => reset ? hydrated as FeedPost[] : [...current, ...hydrated as FeedPost[]]);
+      let ranked = hydrated as FeedPost[];
+      if (!savedOnly && tab === 'for-you') {
+        const [{data:preferences},{data:followRows}] = await Promise.all([
+          s.from('user_preferences').select('interests').eq('user_id',user.id).maybeSingle(),
+          s.from('follows').select('following_id').eq('follower_id',user.id)
+        ]);
+        const interests = new Set((preferences?.interests || []).map((value:string)=>value.toLowerCase()));
+        const following = new Set((followRows || []).map(row=>row.following_id));
+        ranked = [...ranked].sort((a,b)=>recommendationScore(b,interests,following)-recommendationScore(a,interests,following));
+      }
+      setPosts(current => reset ? ranked : [...current, ...ranked]);
       setHasMore(!postId && rows.length === PAGE_SIZE);
       setOffset(start + rows.length);
     } catch (err) {
@@ -96,7 +107,7 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
     if (!user) return;
     const liked = !!post.likes?.some(item => item.user_id === user.id);
     setPosts(current => current.map(item => item.id === post.id ? {...item, likes: liked ? (item.likes || []).filter(like => like.user_id !== user.id) : [...(item.likes || []), {user_id:user.id}]} : item));
-    try { await toggleLike(post.id, user.id, liked); }
+    try { await toggleLike(post.id, user.id, liked); setNotice(liked ? 'Like removed.' : 'Post liked.'); }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not update like.'); void load(true); }
   }
 
@@ -141,13 +152,13 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
 
   const heading = savedOnly ? 'Saved posts' : postId ? 'Post' : 'Home';
   return <>
-    <header className="page-header"><div><p className="eyebrow">{savedOnly ? 'YOUR COLLECTION' : 'YOUR COMMUNITY'}</p><h1>{heading}</h1></div>{!savedOnly && !postId && <button className="icon-button mobile-compose" onClick={() => navigate('/create')} aria-label="Create post"><Plus/></button>}</header>
+    {(savedOnly||postId)&&<header className="page-header"><div><p className="eyebrow">{savedOnly ? 'YOUR COLLECTION' : 'POST DETAILS'}</p><h1>{heading}</h1></div></header>}
     {!savedOnly && !postId && <div className="feed-tabs"><button className={tab==='for-you'?'selected':''} onClick={() => setTab('for-you')}>For you</button><button className={tab==='following'?'selected':''} onClick={() => setTab('following')}>Following</button></div>}
-    {!savedOnly && !postId && <button className="quick-compose" onClick={() => navigate('/create')}><div className="avatar">{profile?.display_name?.[0] || 'B'}</div><span>What are you thinking about?</span><ImageIcon size={18}/></button>}
+    
     {error && <p className="inline-error">{error}</p>}{notice && <p className="form-success dismiss-notice" onClick={() => setNotice('')}>{notice} ×</p>}
     {loading ? <div className="loading-state"><LoaderCircle className="spin"/> Loading…</div> : posts.length === 0 ? <div className="empty-state"><div className="empty-symbol">{savedOnly ? '▣' : '✳'}</div><h2>{savedOnly ? 'Nothing saved yet.' : tab === 'following' ? 'Your circle starts here.' : 'A fresh page.'}</h2><p>{savedOnly ? 'Save posts that you want to come back to.' : tab === 'following' ? 'Follow people whose ideas you want to keep up with.' : 'No posts to show yet. Be the first to share something.'}</p>{!savedOnly && !postId && <button className="primary-button" onClick={() => navigate('/create')}>Create your first post</button>}</div> : posts.map(post => <article className="post-card" key={post.id}>
-      <div className="post-top"><div className="avatar">{(post.profiles as any)?.avatar_display_url ? <img src={(post.profiles as any).avatar_display_url} alt="" loading="lazy"/> : post.profiles?.display_name?.[0] || 'B'}</div><div className="post-author"><b>{post.profiles?.display_name || 'BLACK member'}</b><span><Link to={`/profile/${post.profiles?.username || ''}`}>@{post.profiles?.username || 'member'}</Link> · {new Date(post.created_at).toLocaleDateString()}</span></div><span className="post-intent">{post.intent || 'POST'}</span></div>
-      {post.intent!=='Repost'&&<p className="post-content">{post.content}</p>}{post.quotedPost&&<div className="quoted-post-card"><b>{post.quotedPost.profiles?.display_name||'BLACK member'} <small>@{post.quotedPost.profiles?.username||'member'}</small></b><p>{post.quotedPost.content}</p></div>}{post.post_media?.length ? <div className={`post-media count-${Math.min(post.post_media.length,3)}`}>{post.post_media.map(media => <img key={media.id} src={media.url} alt="Post attachment" loading="lazy" decoding="async"/>)}</div> : null}
+      <div className="post-top"><div className="avatar">{(post.profiles as any)?.avatar_display_url ? <img src={(post.profiles as any).avatar_display_url} alt="" loading="lazy"/> : post.profiles?.display_name?.[0] || 'B'}</div><div className="post-author"><b>{post.profiles?.display_name || 'BLACK member'} {(post.profiles as any)?.is_verified&&<VerifiedBadge/>}</b><span><Link to={`/profile/${post.profiles?.username || ''}`}>@{post.profiles?.username || 'member'}</Link> · {new Date(post.created_at).toLocaleDateString()}</span></div><span className="post-intent">{post.intent || 'POST'}</span></div>
+      {post.intent!=='Repost'&&<p className="post-content">{post.content}</p>}{post.quotedPost&&<div className="quoted-post-card"><b>{post.quotedPost.profiles?.display_name||'BLACK member'} {(post.quotedPost.profiles as any)?.is_verified&&<VerifiedBadge/>} <small>@{post.quotedPost.profiles?.username||'member'}</small></b><p>{post.quotedPost.content}</p></div>}{post.post_media?.length ? <div className={`post-media count-${Math.min(post.post_media.length,3)}`}>{post.post_media.map(media => <img key={media.id} src={media.url} alt="Post attachment" loading="lazy" decoding="async"/>)}</div> : null}
       <div className="post-actions"><button className={post.likes?.some(item => item.user_id === user?.id) ? 'liked' : ''} onClick={() => void like(post)} aria-label="Like post"><Heart size={18}/><span>{post.likes?.length || 0}</span></button><button onClick={() => setCommentPost(post)}><MessageCircle size={18}/><span>{post.comments?.length || 0}</span></button><button className={post.reposted?'reposted':''} onClick={()=>void repost(post)} title={post.reposted?'Undo repost':'Repost'}><Repeat2 size={18}/><span>{post.repostCount||0}</span></button><button onClick={()=>{setQuotePost(post);setQuoteText('');}} title="Quote post"><MessageSquareQuote size={17}/></button><button onClick={() => void sharePost(post)} title="Share post"><Share2 size={18}/><span>Share</span></button><button className={post.saved ? 'saved' : ''} onClick={() => void bookmark(post)} title={post.saved ? 'Remove bookmark' : 'Save post'} aria-label={post.saved ? 'Remove bookmark' : 'Save post'}><Bookmark size={18} fill={post.saved ? 'currentColor' : 'none'}/></button></div>
     </article>)}
     {!loading && !postId && hasMore && posts.length > 0 && <div className="load-more"><button className="secondary-button" disabled={loadingMore} onClick={() => void load(false)}>{loadingMore ? 'Loading…' : 'Load more posts'}</button></div>}
@@ -156,11 +167,20 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
   </>;
 }
 
+function recommendationScore(post:FeedPost, interests:Set<string>, following:Set<string>){
+  const category=(post.category||'').toLowerCase();
+  const interestMatch=[...interests].some(value=>value && (category.includes(value)||value.includes(category)));
+  const ageHours=Math.max(0,(Date.now()-new Date(post.created_at).getTime())/36e5);
+  const freshness= Math.max(0,24-Math.min(24,ageHours))/24;
+  const engagement=(post.likes?.length||0)*1.5+(post.comments?.length||0)*2+(post.repostCount||0)*2.5;
+  return (interestMatch?8:0)+(following.has(post.user_id)?5:0)+freshness*2+Math.log1p(engagement);
+}
+
 function CommentsPanel({post, onClose}: {post: Post; onClose: () => void}) {
   const {user, profile} = useAuth();
   const [items, setItems] = useState<any[]>([]); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const load = useCallback(async () => { const s = requireSupabase(); const {data,error} = await s.from('comments').select('*').eq('post_id',post.id).order('created_at',{ascending:true}); if(error){setError(error.message);return;} const ids=[...new Set((data||[]).map(row=>row.user_id))]; const {data:people}=ids.length?await s.from('profiles').select('id,username,display_name').in('id',ids):{data:[]}; const byId=new Map((people||[]).map(person=>[person.id,person])); setItems((data||[]).map(row=>({...row,profiles:byId.get(row.user_id)}))); },[post.id]);
+  const load = useCallback(async () => { const s = requireSupabase(); const {data,error} = await s.from('comments').select('*').eq('post_id',post.id).order('created_at',{ascending:true}); if(error){setError(error.message);return;} const ids=[...new Set((data||[]).map(row=>row.user_id))]; const {data:people}=ids.length?await s.from('profiles').select('id,username,display_name,is_verified').in('id',ids):{data:[]}; const byId=new Map((people||[]).map(person=>[person.id,person])); setItems((data||[]).map(row=>({...row,profiles:byId.get(row.user_id)}))); },[post.id]);
   useEffect(()=>{void load();},[load]);
-  async function submit(event: FormEvent){event.preventDefault();if(!text.trim()||!user)return;setBusy(true);const{error}=await requireSupabase().from('comments').insert({post_id:post.id,user_id:user.id,content:text.trim()});if(error)setError(error.message);else{setText('');await load();}setBusy(false);}
-  return <div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}><section className="composer-modal comments-modal" role="dialog" aria-modal="true"><header><b>Thoughts & replies</b><button className="icon-button" onClick={onClose} aria-label="Close"><X/></button></header><div className="comments-list">{items.length?items.map(comment=><article className="comment-row" key={comment.id}><div className="avatar">{comment.profiles?.display_name?.[0]||'B'}</div><div><b>{comment.profiles?.display_name||'BLACK member'} <small>@{comment.profiles?.username||'member'}</small></b><p>{comment.content}</p><small>{new Date(comment.created_at).toLocaleString()}</small></div></article>):<p className="muted">No thoughts yet. Start the conversation.</p>}</div>{error&&<p className="form-error">{error}</p>}<form className="chat-compose" onSubmit={submit}><div className="avatar">{profile?.display_name?.[0]||'B'}</div><input value={text} onChange={event=>setText(event.target.value)} placeholder="Add your thoughts…" required/><button className="primary-button" disabled={busy||!text.trim()}><Send size={16}/></button></form></section></div>;
+  async function submit(event: FormEvent){event.preventDefault();if(!text.trim()||!user)return;setBusy(true);const{error}=await requireSupabase().from('comments').insert({post_id:post.id,user_id:user.id,content:text.trim()});if(error)setError(error.message);else{setText('');await load();window.dispatchEvent(new CustomEvent('black:toast',{detail:'Comment posted.'}));}setBusy(false);}
+  return <div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}><section className="composer-modal comments-modal" role="dialog" aria-modal="true"><header><b>Thoughts & replies</b><button className="icon-button" onClick={onClose} aria-label="Close"><X/></button></header><div className="comments-list">{items.length?items.map(comment=><article className="comment-row" key={comment.id}><div className="avatar">{comment.profiles?.display_name?.[0]||'B'}</div><div><b>{comment.profiles?.display_name||'BLACK member'} {(comment.profiles as any)?.is_verified&&<VerifiedBadge/>} <small>@{comment.profiles?.username||'member'}</small></b><p>{comment.content}</p><small>{new Date(comment.created_at).toLocaleString()}</small></div></article>):<p className="muted">No thoughts yet. Start the conversation.</p>}</div>{error&&<p className="form-error">{error}</p>}<form className="chat-compose" onSubmit={submit}><div className="avatar">{profile?.display_name?.[0]||'B'}</div><input value={text} onChange={event=>setText(event.target.value)} placeholder="Add your thoughts…" required/><button className="primary-button" disabled={busy||!text.trim()}><Send size={16}/></button></form></section></div>;
 }
