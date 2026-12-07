@@ -230,3 +230,52 @@ body:has(.public-page),body:has(.landing-page),body:has(.auth-layout){height:aut
 /* The pull indicator is rendered only inside the native app. */
 .pull-refresh-indicator{top:calc(10px + env(safe-area-inset-top));transition:opacity .12s ease;pointer-events:none}
 @media (min-width:701px){.pull-refresh-indicator{display:none}}
+
+/* BLACK final layout correction: public pages must use the document scroller. */
+html:has(.landing-page),html:has(.auth-layout),html:has(.public-page),html:has(.download-page){height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:auto!important}
+body:has(.landing-page),body:has(.auth-layout),body:has(.public-page),body:has(.download-page){height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:auto!important}
+#root:has(.landing-page),#root:has(.auth-layout),#root:has(.public-page),#root:has(.download-page){height:auto!important;min-height:100dvh!important;overflow:visible!important}
+.landing-page,.auth-layout,.public-page,.download-page{height:auto!important;max-height:none!important;min-height:100dvh;overflow:visible!important}
+.landing-page{padding-bottom:max(48px,env(safe-area-inset-bottom))}
+
+/* The signed-in app owns one vertical scroller; never lock the public document. */
+.app-shell{width:100%;max-width:none;margin:0;grid-template-columns:clamp(210px,18vw,260px) minmax(0,1fr) minmax(240px,300px);gap:clamp(16px,2vw,32px)}
+.sidebar{min-height:0;overflow:hidden}
+.sidebar nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#294765 transparent;padding-right:5px}
+.sidebar .wordmark{flex:0 0 auto}
+.brand-wordmark-text{font:800 20px Manrope,sans-serif;letter-spacing:.16em;color:var(--text)}
+.main-column{touch-action:pan-y}
+@media(min-width:701px){
+  .app-shell{grid-template-columns:clamp(210px,18vw,260px) minmax(0,1fr) minmax(240px,300px)}
+  .main-column{min-width:0}
+}
+@media(min-width:701px) and (max-width:1379px){
+  .app-shell{grid-template-columns:220px minmax(0,1fr)}
+}
+
+/* Profile: keep profile chrome visible and scroll only the content collection. */
+.main-column:has(.profile-page){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.main-column:has(.profile-page)>.route-content{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+.route-content:has(.profile-page){display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+.profile-page{display:flex;flex:1 1 auto;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden}
+.profile-page>.page-header,.profile-page>.profile-hero,.profile-page>.follow-requests-panel,.profile-page>.profile-tabs,.profile-page>.inline-error,.profile-page>.form-success{flex:0 0 auto}
+.profile-page .profile-posts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;align-items:stretch;gap:8px;flex:1 1 auto;width:100%;max-width:none;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#294765 transparent;padding:8px 10px calc(100px + env(safe-area-inset-bottom))}
+.profile-page .profile-tabs{position:relative;top:auto;z-index:5;flex:0 0 auto;background:var(--bg)}
+.profile-posts .post-card{display:flex;flex-direction:column;min-width:0;min-height:190px;aspect-ratio:4/5;overflow:hidden;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.profile-posts .post-card:hover{background:var(--panel2)}
+.profile-posts .post-card .post-content{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:1.5;margin:2px 0 8px}
+.profile-posts .post-card .quoted-post-card{min-width:0;max-height:76px;overflow:hidden;font-size:11px}
+.profile-posts .post-card .post-media{display:grid;grid-template-columns:1fr;flex:1 1 auto;min-height:0;max-height:none;overflow:hidden;margin:4px 0;border-radius:8px}
+.profile-posts .post-card .post-media img{display:none;width:100%;height:100%;min-height:0;max-height:none;object-fit:cover}
+.profile-posts .post-card .post-media img:first-child{display:block}
+.profile-posts .post-card>small{flex:0 0 auto;margin-top:auto;padding-top:5px;font-size:10px}
+.profile-posts-replies{grid-template-columns:minmax(0,1fr)!important;align-content:start}
+.profile-posts-replies .post-card{aspect-ratio:auto;min-height:0;padding:16px}
+.profile-posts-replies .post-card .post-content{-webkit-line-clamp:unset;display:block}
+.profile-posts .empty-state{grid-column:1/-1;width:100%;max-width:none}
+@media(max-width:700px){
+  .profile-page .profile-posts{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px 6px calc(110px + env(safe-area-inset-bottom))}
+  .profile-posts .post-card{min-height:145px;padding:7px;border-radius:8px}
+  .profile-posts .post-card .post-content{-webkit-line-clamp:5;font-size:10px;line-height:1.35}
+  .profile-posts .post-card>small{font-size:9px}
+}

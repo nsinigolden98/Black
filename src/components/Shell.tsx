@@ -23,7 +23,7 @@ export function Shell({children,refreshKey=0}:{children:ReactNode;refreshKey?:nu
   const avatarContent=avatar?<img src={avatar} alt=""/>:profile?.display_name?.[0]||' ';
   return <div className="app-shell">
     <aside className="sidebar">
-      <NavLink to="/" className="wordmark" aria-label="BLACK home"><img className="brand-logo-small" src="/brand/black-logo.png" alt=""/><img className="brand-wordmark" src="/brand/black-wordmark.png" alt="Black"/></NavLink>
+      <NavLink to="/" className="wordmark" aria-label="BLACK home"><img className="brand-logo-small" src="/brand/black-logo.png" alt=""/><span className="brand-wordmark-text">BLACK</span></NavLink>
       <NavLink to="/create" className="create-orb-link" aria-label="Create a post" title="Create a post"><span className="brand-orb"><i/></span><span>Create</span></NavLink>
       <nav>{links.map(([to,Icon,label])=><NavLink key={to} to={to} end={to==='/'} className={({isActive})=>`nav-item ${isActive?'active':''}`}><Icon size={20}/><span>{label}</span>{label==='Notifications'&&unread>0&&<small className="nav-count">{unread>99?'99+':unread}</small>}</NavLink>)}</nav>
       <div className="sidebar-user"><div className="avatar">{avatarContent}</div><div className="user-meta"><b>{profile?.display_name||'Your profile'}</b><span>@{profile?.username||'member'}</span></div><button className="icon-button" title="Sign out" onClick={()=>void logout()}><LogOut size={17}/></button></div>

@@ -27,45 +27,36 @@ export default function App(){
  useEffect(()=>{const timer=window.setTimeout(()=>setMinimumSplashDone(true),900);return()=>window.clearTimeout(timer);},[]);
  useEffect(()=>{
   if(!user||!Capacitor.isNativePlatform())return;
-  let startY=0;let activePull=false;let distance=0;let activeScroller:HTMLElement|null=null;let finishTimer:number|undefined;
+  const main=document.querySelector<HTMLElement>('.main-column');
+  if(!main)return;
+  let startY=0;let distance=0;let pulling=false;let indicatorShown=false;let finishTimer:number|undefined;
   const onStart=(event:TouchEvent)=>{
-   if(refreshingRef.current||event.touches.length!==1)return;
+   if(refreshingRef.current||event.touches.length!==1||main.scrollTop>1)return;
    const target=event.target as HTMLElement|null;
-   const main=target?.closest?.('.main-column') as HTMLElement|null;
-   if(!main||target?.closest?.('.global-topbar,input,textarea,select,button,a,[contenteditable="true"]'))return;
-   let node:HTMLElement|null=target;let scrollable:HTMLElement|null=null;
-   while(node&&node!==main){
-    const style=window.getComputedStyle(node);
-    if((style.overflowY==='auto'||style.overflowY==='scroll')&&node.scrollHeight>node.clientHeight+1){scrollable=node;break;}
-    node=node.parentElement;
-   }
-   activeScroller=scrollable||main;
-   if(activeScroller.scrollTop>1){activeScroller=null;return;}
-   startY=event.touches[0].clientY;activePull=true;distance=0;setPullDistance(0);
+   if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],.profile-posts,.chat-messages,.comments-list,.composer-modal'))return;
+   startY=event.touches[0].clientY;distance=0;pulling=true;indicatorShown=false;
   };
   const onMove=(event:TouchEvent)=>{
-   if(!activePull||event.touches.length!==1)return;
-   if(!activeScroller||activeScroller.scrollTop>1){activePull=false;activeScroller=null;setPullDistance(0);return;}
-   const delta=event.touches[0].clientY-startY;
-   if(delta<=0){activePull=false;activeScroller=null;setPullDistance(0);return;}
-   distance=Math.min(delta,110);setPullDistance(distance);
-   // Intentionally do not call preventDefault: normal native scrolling must remain untouched.
+   if(!pulling||event.touches.length!==1)return;
+   if(main.scrollTop>1){pulling=false;distance=0;return;}
+   distance=Math.max(0,event.touches[0].clientY-startY);
+   if(distance<0){pulling=false;distance=0;return;}
+   if(distance>=88&&!indicatorShown){indicatorShown=true;setPullDistance(88);}
   };
   const finish=(cancelled=false)=>{
-   if(!activePull)return;
-   activePull=false;activeScroller=null;
+   if(!pulling)return;pulling=false;
    if(!cancelled&&distance>=88&&!refreshingRef.current){
     refreshingRef.current=true;setPullRefreshing(true);
-    finishTimer=window.setTimeout(()=>{setRefreshKey(value=>value+1);setPullRefreshing(false);setPullDistance(0);refreshingRef.current=false;},350);
-   }else setPullDistance(0);
-   distance=0;
+    finishTimer=window.setTimeout(()=>{setRefreshKey(value=>value+1);setPullRefreshing(false);setPullDistance(0);refreshingRef.current=false;},250);
+   }else if(indicatorShown)setPullDistance(0);
+   distance=0;indicatorShown=false;
   };
   const onEnd=()=>finish(false);const onCancel=()=>finish(true);
-  document.addEventListener('touchstart',onStart,{passive:true});
-  document.addEventListener('touchmove',onMove,{passive:true});
-  document.addEventListener('touchend',onEnd,{passive:true});
-  document.addEventListener('touchcancel',onCancel,{passive:true});
-  return()=>{document.removeEventListener('touchstart',onStart);document.removeEventListener('touchmove',onMove);document.removeEventListener('touchend',onEnd);document.removeEventListener('touchcancel',onCancel);if(finishTimer)window.clearTimeout(finishTimer);};
+  main.addEventListener('touchstart',onStart,{passive:true});
+  main.addEventListener('touchmove',onMove,{passive:true});
+  main.addEventListener('touchend',onEnd,{passive:true});
+  main.addEventListener('touchcancel',onCancel,{passive:true});
+  return()=>{main.removeEventListener('touchstart',onStart);main.removeEventListener('touchmove',onMove);main.removeEventListener('touchend',onEnd);main.removeEventListener('touchcancel',onCancel);if(finishTimer)window.clearTimeout(finishTimer);};
  },[user?.id]);
  if(!isSupabaseConfigured)return <SetupNotice/>;
  if(loading||!minimumSplashDone)return <div className="boot-screen"><img src="/brand/black-splash-animated.png" alt="BLACK — Innovation Platform loading"/></div>;
