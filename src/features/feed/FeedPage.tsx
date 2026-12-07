@@ -12,7 +12,7 @@ const PAGE_SIZE = 15;
 type FeedPost = Post & {saved?: boolean; reposted?: boolean; repostCount?: number; quoted_post_id?:string|null; quotedPost?:any};
 
 export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; postId?: string}) {
-  const {user, profile} = useAuth();
+  const {user} = useAuth();
   const navigate = useNavigate();
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,8 +89,8 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
           s.from('user_preferences').select('interests').eq('user_id',user.id).maybeSingle(),
           s.from('follows').select('following_id').eq('follower_id',user.id)
         ]);
-        const interests = new Set((preferences?.interests || []).map((value:string)=>value.toLowerCase()));
-        const following = new Set((followRows || []).map(row=>row.following_id));
+        const interests = new Set<string>((preferences?.interests || []).map((value:string)=>value.toLowerCase()));
+        const following = new Set<string>((followRows || []).map((row: {following_id:string})=>row.following_id));
         ranked = [...ranked].sort((a,b)=>recommendationScore(b,interests,following)-recommendationScore(a,interests,following));
       }
       setPosts(current => reset ? ranked : [...current, ...ranked]);
