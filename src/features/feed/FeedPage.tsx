@@ -34,12 +34,12 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
       const s = requireSupabase();
       let ids: string[] | null = null;
       if (savedOnly) {
-        const {data: saved, error: savedError} = await s.from('bookmarks').select('post_id').eq('user_id', user.id).order('created_at', {ascending:false}).range(start, start + PAGE_SIZE - 1);
+        const {data: saved, error: savedError} = await s.from('bookmarks').select('post_id').eq('user_id', user.id).order('created_at', {ascending:false}).order('id', {ascending:false}).range(start, start + PAGE_SIZE - 1);
         if (savedError) throw savedError;
         ids = (saved || []).map(row => row.post_id);
         if (ids && !ids.length) { if (reset) setPosts([]); setHasMore(false); setOffset(start); return; }
       }
-      let query = s.from('posts').select('*,likes(user_id),comments(id),post_media(id,storage_path)').order('created_at', {ascending:false}).range(start, start + PAGE_SIZE - 1);
+      let query = s.from('posts').select('*,likes(user_id),comments(id),post_media(id,storage_path)').order('created_at', {ascending:false}).order('id', {ascending:false}).range(start, start + PAGE_SIZE - 1);
       if (ids) query = query.in('id', ids).range(0, PAGE_SIZE - 1);
       if (postId) query = query.eq('id', postId);
       if (!postId) { const {data:muted,error:mutedError}=await s.from('muted_users').select('muted_id').eq('muter_id',user.id);if(mutedError)throw mutedError;const mutedIds=(muted||[]).map(row=>row.muted_id);if(mutedIds.length)query=query.not('user_id','in',`(${mutedIds.join(',')})`); }
@@ -93,7 +93,13 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
         const following = new Set<string>((followRows || []).map((row: {following_id:string})=>row.following_id));
         ranked = [...ranked].sort((a,b)=>recommendationScore(b,interests,following)-recommendationScore(a,interests,following));
       }
-      setPosts(current => reset ? ranked : [...current, ...ranked]);
+      setPosts(current => {
+        if(reset)return ranked;
+        const seen=new Set(current.map(item=>item.id));
+        const merged=[...current];
+        for(const item of ranked){if(!seen.has(item.id)){seen.add(item.id);merged.push(item);}}
+        return merged;
+      });
       setHasMore(!postId && rows.length === PAGE_SIZE);
       setOffset(start + rows.length);
     } catch (err) {

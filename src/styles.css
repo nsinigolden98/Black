@@ -180,17 +180,6 @@ html, body, #root{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;
 @media(min-width:701px){.main-column{height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden}.sidebar,.right-rail{height:100dvh}}
 @media(max-width:700px){.app-shell{height:100dvh;min-height:100dvh;overflow:hidden}.main-column{height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}.auth-layout{min-height:100dvh;display:block}.auth-visual{min-height:0;padding:34px 25px 24px}.auth-panel{margin:0 auto;padding:28px 24px calc(42px + env(safe-area-inset-bottom))}.onboarding{padding-top:32px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}.messages-layout.chat-open .chat-panel{display:flex;flex-direction:column;width:100%;height:calc(100dvh - 170px);min-height:0;max-height:calc(100dvh - 170px);overflow:hidden}.messages-layout.chat-open .chat-messages{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}.chat-panel-header{display:flex;align-items:center;gap:10px;flex:0 0 auto}.chat-compose{display:flex;align-items:center;flex:0 0 auto;padding-bottom:calc(10px + env(safe-area-inset-bottom))}.chat-compose input{width:0;flex:1 1 auto}.chat-compose .primary-button{flex:0 0 auto}.conversation-row>div:nth-child(2){flex:1;min-width:0;overflow:hidden}.conversation-row>div:nth-child(2) b,.conversation-row>div:nth-child(2) span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conversation-row small{flex:0 0 auto}.community-detail-back{display:inline-flex;align-items:center;gap:7px;margin:12px 17px 0}.community-detail-back svg{width:16px;height:16px}}
 
-/* Settings uses the requested warm brown highlight rather than grey. */
-.settings-accordion{background:#211a16;border-color:#493629}
-.settings-accordion>summary{background:#211a16}
-.settings-accordion[open]>summary{background:linear-gradient(100deg,#3a281d,#241b16);border-bottom-color:#5b4030}
-.settings-accordion>summary>svg:first-child{color:#c49a78}
-.settings-accordion[open]>summary svg:last-child{color:#d0a27d}
-.settings-accordion-body{background:#17120f}
-.settings-accordion-body .setting-row{border-bottom-color:#3d2c21}
-.settings-accordion .setting-row input{accent-color:#b17a52}
-.admin-settings-link{display:inline-flex;align-items:center;gap:8px;margin:8px 20px 16px;padding:11px 14px;border:1px solid #5b4030;border-radius:10px;background:#2d2018;color:#e5c2a4;font-size:12px;font-weight:700}
-.admin-settings-link:hover{background:#3a281d}
 .community-detail-back{display:inline-flex;align-items:center;gap:7px;margin:12px 20px 0}
 .pull-refresh-indicator{position:fixed;top:10px;left:50%;z-index:9998;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:10px 15px;border:1px solid #36577a;border-radius:999px;background:#0d1b2b;color:#d9edff;font-size:12px;box-shadow:0 8px 28px #0008;pointer-events:none}
 .pull-refresh-indicator svg{width:16px;height:16px;animation:spin 1s linear infinite}
@@ -206,51 +195,38 @@ html, body, #root{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;
 .chat-compose input{width:0;flex:1 1 auto}
 
 
-/* Page scrolling is scoped by route: public/auth pages scroll as documents;
-   the signed-in application keeps its own central scroller. */
-html,body,#root{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
-html:has(.landing-page),body:has(.landing-page),#root:has(.landing-page),
-html:has(.auth-layout),body:has(.auth-layout),#root:has(.auth-layout),
-html:has(.public-page),body:has(.public-page),#root:has(.public-page),
-html:has(.onboarding),body:has(.onboarding),#root:has(.onboarding){
-  height:auto!important;min-height:100%;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important
+/* BLACK responsive refinements: full-width desktop frame, independent public scrolling, and native-only refresh. */
+@media (min-width:701px){
+  .app-shell{width:100%;max-width:none;margin:0;grid-template-columns:250px minmax(0,650px) minmax(260px,1fr);gap:clamp(18px,2vw,34px);padding-inline:clamp(18px,2vw,30px)}
 }
-html:has(.app-shell),body:has(.app-shell),#root:has(.app-shell){
-  height:100%;min-height:100%;overflow:hidden
+@media (min-width:701px) and (max-width:1379px){
+  .app-shell{width:100%;max-width:none;grid-template-columns:220px minmax(0,1fr);gap:20px;padding-inline:20px}
 }
-.landing-page,.auth-layout,.public-page,.onboarding{height:auto;min-height:100dvh;overflow:visible}
-.landing-footer{display:none!important}
-.route-content{min-width:0;min-height:0}
-@media(min-width:701px){
-  .auth-layout{min-height:100dvh;align-items:stretch}
-  .auth-visual{min-height:100dvh}
-  .auth-panel{align-self:center}
-  .main-column:has(.messages-layout){padding-bottom:0}
-  .messages-layout{height:calc(100dvh - 72px);min-height:0;grid-template-columns:minmax(190px,245px) minmax(0,1fr);overflow:hidden}
-  .messages-layout .conversation-list{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-  .messages-layout .chat-panel{height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column}
-  .chat-panel-header{flex:0 0 auto;min-height:72px}
-  .chat-messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-  .typing-indicator{flex:0 0 auto}
-  .chat-compose{flex:0 0 auto}
-}
-@media(max-width:700px){
-  .auth-layout{display:block;min-height:100dvh;height:auto}
-  .auth-visual{min-height:0;padding:34px 25px 24px}
-  .auth-panel{width:100%;max-width:540px;margin:0 auto;padding:28px 24px calc(42px + env(safe-area-inset-bottom))}
-  .main-column:has(.messages-layout){padding-bottom:0}
-  .messages-layout{height:auto;min-height:0;overflow:hidden}
-  .messages-layout.chat-open{height:calc(100dvh - 62px - 84px - env(safe-area-inset-bottom));min-height:280px}
-  .messages-layout.chat-open .chat-panel{height:100%;max-height:100%;min-height:0;width:100%;overflow:hidden;display:flex;flex-direction:column}
-  .messages-layout.chat-open .chat-panel-header{flex:0 0 auto;min-height:64px;padding:10px 13px}
-  .messages-layout.chat-open .chat-messages{flex:1 1 auto;min-height:0;height:auto;max-height:none;overflow-y:auto;padding:12px;overscroll-behavior:contain}
-  .messages-layout.chat-open .typing-indicator{flex:0 0 auto;min-height:18px}
-  .messages-layout.chat-open .chat-compose{flex:0 0 auto;padding:9px 10px calc(9px + env(safe-area-inset-bottom))}
-  .messages-layout.chat-open .chat-compose input{min-width:0;width:0;flex:1 1 auto}
-  .messages-layout.chat-open .chat-compose button{flex:0 0 auto}
-  .community-detail-back{margin:12px 17px 0}
-}
-.pull-refresh-indicator{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;z-index:9999;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:10px 15px;border:1px solid #36577a;border-radius:999px;background:#0d1b2b;color:#d9edff;font-size:12px;box-shadow:0 8px 28px #0008;pointer-events:none}
-.pull-refresh-indicator>img{width:20px;height:20px;object-fit:contain}
-.pull-refresh-indicator .refresh-spinner{animation:spin .65s linear infinite}
-@media(min-width:701px){.pull-refresh-indicator{display:none}}
+.public-page,.download-page,.landing-page{height:auto;max-height:none;min-height:100dvh;overflow:visible}
+body:has(.public-page),body:has(.landing-page),body:has(.auth-layout){height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
+#root:has(.public-page),#root:has(.landing-page),#root:has(.auth-layout){height:auto;min-height:100dvh;overflow:visible}
+
+/* Profile chrome remains in place; only the selected posts/replies/media list scrolls. */
+.main-column:has(.profile-page){display:flex;flex-direction:column;overflow:hidden}
+.route-content:has(.profile-page){display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
+.profile-page{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+.profile-page>.page-header,.profile-page>.profile-hero,.profile-page>.follow-requests-panel,.profile-page>.profile-tabs{flex:0 0 auto}
+.profile-page>.inline-error,.profile-page>.form-success{flex:0 0 auto;margin-inline:18px}
+.profile-page .profile-posts{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#294765 transparent;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.profile-page .profile-tabs{position:relative;top:auto;z-index:5;background:var(--bg)}
+
+/* Use one coherent BLACK light-blue accent system throughout Settings. */
+.settings-accordion{background:var(--panel);border-color:color-mix(in srgb,var(--blue) 30%,var(--line));box-shadow:0 5px 18px #0002}
+.settings-accordion>summary{background:var(--panel);color:var(--text)}
+.settings-accordion>summary>svg:first-child{color:var(--blue2)}
+.settings-accordion[open]>summary{background:linear-gradient(100deg,color-mix(in srgb,var(--blue) 16%,var(--panel)),var(--panel));border-bottom-color:color-mix(in srgb,var(--blue) 35%,var(--line))}
+.settings-accordion[open]>summary svg:last-child{color:var(--blue2)}
+.settings-accordion-body{background:var(--panel)}
+.settings-accordion-body .setting-row{border-bottom-color:var(--line)}
+.settings-accordion .setting-row input{accent-color:var(--blue)}
+.admin-settings-link{border-color:color-mix(in srgb,var(--blue) 50%,var(--line));background:color-mix(in srgb,var(--blue) 15%,var(--panel));color:var(--blue2)}
+.admin-settings-link:hover{background:color-mix(in srgb,var(--blue) 24%,var(--panel))}
+
+/* The pull indicator is rendered only inside the native app. */
+.pull-refresh-indicator{top:calc(10px + env(safe-area-inset-top));transition:opacity .12s ease;pointer-events:none}
+@media (min-width:701px){.pull-refresh-indicator{display:none}}
