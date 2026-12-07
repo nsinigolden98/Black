@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" role="img" aria-labelledby="title desc">
+ <title id="title">BLACK — Innovation Platform</title><desc id="desc">BLACK branded loading screen with its purple and blue emblem.</desc>
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#05020f"/><stop offset=".55" stop-color="#02030a"/><stop offset="1" stop-color="#080019"/></linearGradient>
+  <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a00ff"/><stop offset=".48" stop-color="#1612a8"/><stop offset="1" stop-color="#05020d"/></linearGradient>
+  <linearGradient id="word" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".68" stop-color="#f4f2ff"/><stop offset="1" stop-color="#c9b5ef"/></linearGradient>
+  <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#1d0a3f"/><stop offset=".5" stop-color="#d84dff"/><stop offset="1" stop-color="#17103d"/></linearGradient>
+  <filter id="blur"><feGaussianBlur stdDeviation="24"/></filter>
+  <g id="mark">
+   <path d="M210 62h206c55 0 99 38 99 91 0 42-24 71-65 96 54 19 87 56 87 105 0 63-51 105-121 105H151l75-91h179c30 0 49-13 49-35 0-21-18-34-51-34H220l72-86h103c32 0 49-14 49-35 0-20-17-33-48-33H143z" fill="url(#m1)"/>
+   <path d="M143 62h211l118 66c35 20 54 45 54 76 0 35-21 63-61 85l-90 49c-32 17-49 38-49 64 0 21 11 38 33 52H151l75-91h179c30 0 49-13 49-35 0-21-18-34-51-34H220l72-86h103c32 0 49-14 49-35 0-20-17-33-48-33H143z" fill="url(#m2)" opacity=".94"/>
+   <path d="M143 62h207l118 66c35 20 54 45 54 76 0 34-21 62-61 84l-94 51c-39 21-59 47-59 77 0 21 10 39 30 54H113l74-91h218c31 0 49-13 49-35 0-21-18-34-51-34H182l73-86h140c32 0 49-14 49-35 0-20-17-33-48-33H143z" fill="url(#m3)" opacity=".92"/>
+   <path d="M75 320C145 219 275 171 428 186c80 8 138 32 167 66 23 28 10 62-36 92-71 46-222 82-355 82-80 0-136-15-157-42-18-23-8-45 28-64" fill="none" stroke="url(#ring)" stroke-width="12" stroke-linecap="round"/>
+   <g transform="translate(558 249)"><path d="M0-40V40M-40 0H40M-23-23L23 23M-23 23L23-23" stroke="#fff" stroke-width="3"/><circle r="8" fill="#fff"/></g>
+  </g>
+ </defs>
+ <rect width="1254" height="1254" fill="url(#bg)"/>
+ <path d="M0 0H420C290 110 165 230 0 348Z" fill="url(#wave)" opacity=".8"/>
+ <path d="M0 0H420C290 110 165 230 0 348Z" fill="none" stroke="#641cff" stroke-width="5" opacity=".8" filter="url(#blur)"/>
+ <path d="M1254 670C1080 760 1040 930 1254 1020V1254H600C900 1120 1080 900 1254 670Z" fill="url(#wave)" opacity=".6"/>
+ <path d="M0 1120C230 990 410 1120 580 1254H0Z" fill="#2900a8" opacity=".24" filter="url(#blur)"/>
+ <path d="M1254 1010C1050 1040 1000 1190 800 1254H1254Z" fill="none" stroke="#5b13ff" stroke-width="8" opacity=".8" filter="url(#blur)"/>
+ <g transform="translate(300 205) scale(1.05)" filter="url(#blur)" opacity=".45"><use href="#mark"/></g>
+ <defs>
+  <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f07bff"/><stop offset=".42" stop-color="#742cff"/><stop offset="1" stop-color="#087cff"/></linearGradient>
+  <linearGradient id="m2" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#a64cff"/><stop offset=".55" stop-color="#5424e9"/><stop offset="1" stop-color="#00baff"/></linearGradient>
+  <linearGradient id="m3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d95cff"/><stop offset=".52" stop-color="#6426ff"/><stop offset="1" stop-color="#078bff"/></linearGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#9a22ff"/><stop offset=".45" stop-color="#d74cff"/><stop offset=".72" stop-color="#168bff"/><stop offset="1" stop-color="#8af5ff"/></linearGradient>
+ </defs>
+ <g transform="translate(300 205) scale(1.05)"><use href="#mark"/></g>
+ <text x="627" y="848" text-anchor="middle" fill="url(#word)" font-family="Manrope,Arial,Helvetica,sans-serif" font-size="168" font-weight="700" letter-spacing="-8">Black</text>
+ <path d="M170 904H352M902 904H1084" stroke="url(#rule)" stroke-width="3"/>
+ <text x="627" y="924" text-anchor="middle" fill="#f1edf9" font-family="Arial,Helvetica,sans-serif" font-size="39" letter-spacing="10">Innovation Platform</text>
+ <rect x="412" y="1014" width="96" height="18" rx="9" fill="#a34cff"/>
+ <rect x="412" y="1014" width="96" height="18" rx="9" fill="#8c55ff" opacity=".45" filter="url(#blur)"/>
+ <text x="627" y="1080" text-anchor="middle" fill="#e6e0f1" font-family="Arial,Helvetica,sans-serif" font-size="31">Loading your experience...</text>
+</svg>
