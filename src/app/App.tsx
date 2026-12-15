@@ -18,6 +18,10 @@ import {OnboardingPage} from '@/features/auth/OnboardingPage';
 import {DownloadPage} from '@/features/download/DownloadPage';
 import {LegalPage} from '@/features/download/LegalPage';
 import {AdminPage} from '@/features/admin/AdminPage';
+import { StorybookPage } from '@/features/storybook/StorybookPage';
+import { BookEditor } from '@/features/storybook/books/BookEditor';
+import { BookDetailPage } from '@/features/storybook/books/BookDetailPage';
+import { BookReader } from '@/features/storybook/books/BookReader';
 import {AccountRestricted} from '@/components/AccountRestricted';
 import {isSupabaseConfigured} from '@/lib/supabase';
 import {SetupNotice} from '@/components/SetupNotice';
@@ -75,5 +79,5 @@ export default function App(){
   {Capacitor.isNativePlatform()&&(pullDistance>12||pullRefreshing)&&<div className="pull-refresh-indicator" role="status">{pullRefreshing?'Refreshing BLACK…':pullDistance>=88?'Release to refresh':'Pull to refresh'}</div>}
  </>;
 }
-function AuthenticatedRoutes(){return <Routes><Route path="/home" element={<FeedPage/>}/><Route path="/create" element={<CreatePost/>}/><Route path="/post/:postId" element={<PostRoute/>}/><Route path="/bookmarks" element={<Navigate to="/profile?tab=saved" replace/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/communities" element={<CommunitiesPage/>}/><Route path="/opportunities" element={<OpportunitiesPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/profile/:username" element={<ProfilePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes>}
+function AuthenticatedRoutes(){return <Routes><Route path="/home" element={<FeedPage/>}/><Route path="/create" element={<CreatePost/>}/><Route path="/storybook" element={<StorybookPage/>}/><Route path="/storybook/editor" element={<BookEditor/>}/><Route path="/storybook/books/:bookId" element={<BookDetailPage/>}/><Route path="/storybook/books/:bookId/read" element={<BookReader/>}/><Route path="/post/:postId" element={<PostRoute/>}/><Route path="/bookmarks" element={<Navigate to="/profile?tab=saved" replace/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/communities" element={<CommunitiesPage/>}/><Route path="/opportunities" element={<OpportunitiesPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/profile/:username" element={<ProfilePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes>}
 function PostRoute(){const{postId}=useParams();return <FeedPage postId={postId}/>;}

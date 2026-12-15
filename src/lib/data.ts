@@ -44,8 +44,10 @@ export async function compressImage(file: File, options: {maxDimension?: number;
 }
 
 export async function uploadImage(file: File, userId: string, folder: string) {
-  const compressed = await compressImage(file, {maxDimension: folder === 'avatars' ? 640 : folder === 'covers' ? 1600 : 1920, quality: folder === 'avatars' ? 0.8 : 0.82});
-  const maxBytes = folder === 'avatars' ? 500 * 1024 : folder === 'covers' ? 800 * 1024 : 1200 * 1024;
+  const isCover = folder === 'covers' || folder === 'storybook-covers';
+  const isEditorialImage = folder === 'storybook-stories' || folder === 'storybook-chapter-media';
+  const compressed = await compressImage(file, {maxDimension: folder === 'avatars' ? 640 : isCover || isEditorialImage ? 1600 : 1920, quality: folder === 'avatars' ? 0.8 : 0.82});
+  const maxBytes = folder === 'avatars' ? 500 * 1024 : isCover ? 800 * 1024 : 1200 * 1024;
   if (compressed.size > maxBytes) throw new Error(`This image is still too large after compression (${(compressed.size / 1024).toFixed(0)} KB). Choose a simpler image.`);
   const path = `${userId}/${folder}/${crypto.randomUUID()}.webp`;
   const {error} = await requireSupabase().storage.from('black-media').upload(path, compressed, {upsert: false, contentType: 'image/webp', cacheControl: '31536000'});

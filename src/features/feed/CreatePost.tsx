@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import {useNavigate, useSearchParams} from 'react-router-dom';
 import {ArrowLeft, Camera, ImagePlus, LoaderCircle, Trash2, X} from 'lucide-react';
 import {useAuth} from '@/app/AuthProvider';
+import { ImageEditor } from '@/features/publishing/components/ImageEditor';
 import {requireSupabase} from '@/lib/supabase';
 import {uploadImage} from '@/lib/data';
 
@@ -20,6 +21,7 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [cameraOpen,setCameraOpen]=useState(false);
+  const [editingIndex,setEditingIndex]=useState<number|null>(null);
   const [cameraError,setCameraError]=useState('');
   const [mentionOpen,setMentionOpen]=useState(false);
   const [mentionSearch,setMentionSearch]=useState('');
@@ -81,7 +83,7 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
         <textarea className="create-post-textarea" value={content} onChange={event=>setContent(event.target.value)} placeholder="Share an idea, a milestone, a challenge, a question or an opportunity…" rows={9} maxLength={12000}/>
         <div className="create-composer-tools"><button type="button" className="secondary-button" onClick={()=>setMentionOpen(value=>!value)}>@ Mention people</button>{mentionOpen&&<div className="mention-picker"><input value={mentionSearch} onChange={event=>setMentionSearch(event.target.value)} placeholder="Search username…" autoComplete="off"/>{mentionResults.map(person=><button type="button" key={person.id} onClick={()=>insertMention(person.username)}><b>{person.display_name}</b><span>@{person.username}</span></button>)}{mentionSearch.trim().length>=2&&!mentionResults.length&&<small>No matching accounts found.</small>}</div>}<span>Use @username to mention a person in your post.</span></div>
         <div className="create-character-count">{content.length.toLocaleString()} / 12,000</div>
-        {files.length>0&&<div className="image-preview-grid">{files.map((item,index)=><div className="image-preview" key={item.url}><img src={item.url} alt={`Attachment ${index+1} preview`}/><button type="button" onClick={()=>removeFile(index)} aria-label="Remove image"><Trash2 size={15}/></button></div>)}</div>}
+        {files.length>0&&<div className="image-preview-grid">{files.map((item,index)=><div className="image-preview" key={item.url}><img src={item.url} alt={`Attachment ${index+1} preview`}/><button type="button" onClick={()=>setEditingIndex(index)} aria-label={`Edit image ${index+1}`}>Edit</button><button type="button" onClick={()=>removeFile(index)} aria-label="Remove image"><Trash2 size={15}/></button></div>)}</div>}
         {cameraOpen&&<div className="camera-capture"><video ref={videoRef} autoPlay playsInline muted/><div><button type="button" className="primary-button" onClick={capturePhoto}><Camera size={17}/> Capture photo</button><button type="button" className="secondary-button" onClick={closeCamera}><X size={16}/> Close camera</button></div></div>}
         {cameraError&&<p className="form-error">{cameraError}</p>}
         {error&&<p className="form-error">{error}</p>}
@@ -91,5 +93,6 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
       </div>
       <aside className="create-editor-side"><div className="create-side-card"><span className="eyebrow">YOUR VOICE MATTERS</span><h2>Build in public.</h2><p>Share progress, ask for feedback and let the right people discover what you're building.</p></div><div className="create-side-card tips-card"><b>Good posts start conversations</b><ul><li>Be clear about what you're building.</li><li>Ask a question when you need input.</li><li>Tag people with @username to mention them.</li></ul></div><button className="primary-button publish-button" disabled={busy||(!content.trim()&&!files.length)}>{busy?<><LoaderCircle className="spin" size={17}/> Publishing…</>:'Publish to BLACK'}</button><small className="publish-note">Your post will appear on your profile and in the relevant feed.</small></aside>
     </form>
+    {editingIndex!==null&&files[editingIndex]&&<ImageEditor file={files[editingIndex].file} onClose={()=>setEditingIndex(null)} onSave={edited=>{const old=files[editingIndex];URL.revokeObjectURL(old.url);const url=URL.createObjectURL(edited);previewUrls.current.push(url);setFiles(current=>current.map((item,index)=>index===editingIndex?{file:edited,url}:item));}}/>}
   </section>;
 }

@@ -43,3 +43,9 @@ The incremental social migration also adds nullable `posts.quoted_post_id`, a se
 ## Additional production migration
 
 Run `supabase/migrations/202612060002_black_platform_production.sql` after the existing social/push migration. It adds platform admin roles/settings/audit logs, account status and content moderation fields, app release metadata, download-start events and app reviews; it also ensures preference rows exist and corrects the `user_preferences.user_id` upsert grant. This is additive and does not replace or rerun the database rebuild. Configure `initial_owner_email` in that migration before running it.
+
+## BLACK Storybook additions
+
+The additive Storybook schema uses uniquely namespaced tables and reuses the existing `profiles`, `posts`, `post_media`, and `notifications` infrastructure. See `docs/BLACK_STORYBOOK_IMPLEMENTATION.md` for the complete new-table map and migration order. New tables are prefixed `black_storybook_` for books, series, chapters, social stories, saved books, reading progress and view events. Feed-specific tracking uses `black_feed_impressions` and `black_post_view_events`.
+
+The ZIP provided for this implementation includes only `202612040001_black_production_foundation.sql`. This document references later social/push and production migrations that are not present in that ZIP. Confirm their deployment status in the live Supabase project before applying any migrations that depend on them.

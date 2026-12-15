@@ -17,3 +17,9 @@
 - `docs/DATABASE_TABLE_MAP.md`: exact database table/column contract
 - `android/`: generated Capacitor Android project (created locally)
 - `ios/`: generated Capacitor iOS project (created locally)
+- `src/features/storybook`: social stories, book discovery, series/chapter authoring, rich editing, reading, PDF import and Storybook services
+- `src/features/publishing`: browser-side image editing and crop controls for ordinary posts
+- `src/styles`: separated navigation, motion, Storybook and publishing design layers
+- `supabase/functions/process-document`: authenticated PDF text extraction for editable Storybook drafts
+- `docs/BLACK_STORYBOOK_IMPLEMENTATION.md`: new Storybook schema, migration order, media limits and validation checklist
+- `docs/BLACK_IMPLEMENTATION_RULEBOOK.md`: non-negotiable product, data, security, organization and quality acceptance criteria
