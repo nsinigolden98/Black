@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Plus, Search, Sparkles } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
 import { requireSupabase } from '@/lib/supabase';
 import { signedMediaMany } from '@/lib/data';
-import type { BlackBook, BlackSocialStory } from '@/types/story';
+import type { BlackBook } from '@/types/story';
 import { BookCard } from './components/BookCard';
 import { BookGridSkeleton } from './components/BookGridSkeleton';
-import { StoryComposer } from './stories/StoryComposer';
-import { StoryViewer } from './stories/StoryViewer';
 import {
   listMyBooks,
   listPublishedBooks,
   listReadingHistory,
   listSavedBooks,
-  listSocialStories,
 } from './services/storybookService';
 
 type StorybookTab = 'discover' | 'my-books' | 'drafts' | 'library' | 'history';
@@ -35,16 +32,13 @@ const categories = [
 export function StorybookPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [books, setBooks] = useState<BookWithAuthor[]>([]);
-  const [stories, setStories] = useState<BlackSocialStory[]>([]);
-  const [tab, setTab] = useState<StorybookTab>('discover');
+  const [tab, setTab] = useState<StorybookTab>(() => { const value = searchParams.get('tab'); return value && ['discover','my-books','drafts','library','history'].includes(value) ? value as StorybookTab : 'discover'; });
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All categories');
-  const [composer, setComposer] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [activeStory, setActiveStory] = useState<BlackSocialStory | null>(null);
-  const [activeStoryCover, setActiveStoryCover] = useState('');
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -52,7 +46,6 @@ export function StorybookPage() {
     setError('');
 
     try {
-      const storiesPromise = listSocialStories(40);
       let booksPromise: Promise<BlackBook[]>;
 
       if (tab === 'discover') {
@@ -69,10 +62,7 @@ export function StorybookPage() {
         ));
       }
 
-      const [socialStories, publications] = await Promise.all([
-        storiesPromise,
-        booksPromise,
-      ]);
+      const publications = await booksPromise;
 
       const coverPaths = publications
         .map(book => book.cover_path)
@@ -100,15 +90,6 @@ export function StorybookPage() {
         cover_path: book.cover_path ? coverUrls[coverIndex++] : null,
       })));
 
-      const storyCoverPaths = socialStories.map(story => story.cover_path);
-      const storyCoverUrls = storyCoverPaths.length
-        ? await signedMediaMany(storyCoverPaths)
-        : [];
-
-      setStories(socialStories.map((story, index) => ({
-        ...story,
-        cover_path: storyCoverUrls[index] || story.cover_path,
-      })));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load Storybook.');
     } finally {
@@ -116,9 +97,15 @@ export function StorybookPage() {
     }
   }, [user?.id, tab]);
 
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    void load();
-  }, [load]);
+    const value = searchParams.get('tab');
+    if (value && ['discover','my-books','drafts','library','history'].includes(value)) setTab(value as StorybookTab);
+  }, [searchParams]);
+  function changeTab(value: StorybookTab) {
+    setTab(value);
+    setSearchParams(value === 'discover' ? {} : { tab: value }, { replace: true });
+  }
 
   const visibleBooks = books.filter(book => {
     const matchesCategory = categoryFilter === 'All categories'
@@ -138,8 +125,8 @@ export function StorybookPage() {
             <Link to="/storybook/editor" className="primary-button">
               <Plus size={16} /> Create a book
             </Link>
-            <button className="secondary-button" onClick={() => setComposer(true)}>
-              Share a social story
+            <button className="secondary-button" onClick={() => navigate('/home?createStory=1')}>
+              Add a 24-hour status
             </button>
           </div>
         </div>
@@ -151,11 +138,11 @@ export function StorybookPage() {
 
       <section className="black-storybook-toolbar">
         <div className="black-storybook-tabs">
-          <button className={tab === 'discover' ? 'active' : ''} onClick={() => setTab('discover')}>Discover</button>
-          <button className={tab === 'my-books' ? 'active' : ''} onClick={() => setTab('my-books')}>My publications</button>
-          <button className={tab === 'drafts' ? 'active' : ''} onClick={() => setTab('drafts')}>Drafts</button>
-          <button className={tab === 'library' ? 'active' : ''} onClick={() => setTab('library')}>Saved</button>
-          <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>History</button>
+          <button className={tab === 'discover' ? 'active' : ''} onClick={() => changeTab('discover')}>Discover</button>
+          <button className={tab === 'my-books' ? 'active' : ''} onClick={() => changeTab('my-books')}>My publications</button>
+          <button className={tab === 'drafts' ? 'active' : ''} onClick={() => changeTab('drafts')}>Drafts</button>
+          <button className={tab === 'library' ? 'active' : ''} onClick={() => changeTab('library')}>Saved</button>
+          <button className={tab === 'history' ? 'active' : ''} onClick={() => changeTab('history')}>History</button>
         </div>
 
         <div className="black-storybook-filters">
@@ -177,41 +164,6 @@ export function StorybookPage() {
           </select>
         </div>
       </section>
-
-      {stories.length > 0 && (
-        <section className="black-storybook-social">
-          <div className="black-section-heading">
-            <div>
-              <span className="black-eyebrow">SOCIAL STORIES</span>
-              <h2>Short-form stories</h2>
-            </div>
-            <button className="secondary-button" onClick={() => setComposer(true)}>Add story</button>
-          </div>
-
-          <div className="black-social-story-grid">
-            {stories.map(story => (
-              <button
-                type="button"
-                className="black-social-story-item"
-                key={story.id}
-                onClick={() => {
-                  setActiveStory(story);
-                  setActiveStoryCover(story.cover_path);
-                }}
-              >
-                <div
-                  className="black-social-story-cover"
-                  style={{ backgroundImage: `url("${story.cover_path}")` }}
-                >
-                  <span>{story.category}</span>
-                </div>
-                <h3>{story.title}</h3>
-                <p>{story.description}</p>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className="black-book-discovery">
         <div className="black-section-heading">
@@ -268,16 +220,6 @@ export function StorybookPage() {
         )}
       </section>
 
-      {composer && (
-        <StoryComposer onClose={() => setComposer(false)} onCreated={() => void load()} />
-      )}
-      {activeStory && (
-        <StoryViewer
-          story={activeStory}
-          coverUrl={activeStoryCover}
-          onClose={() => setActiveStory(null)}
-        />
-      )}
     </section>
   );
 }

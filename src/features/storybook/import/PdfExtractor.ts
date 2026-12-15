@@ -5,7 +5,15 @@ export async function extractPdf(file: File): Promise<PdfImportResult> {
   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) throw new Error('Choose a PDF document.');
   if (file.size > PDF_IMPORT_LIMIT_BYTES) throw new Error('PDFs must be 15 MB or smaller.');
   const { data, error } = await (await import('@/lib/supabase')).requireSupabase().functions.invoke('process-document', { body: (() => { const form = new FormData(); form.append('file', file, file.name); return form; })() });
-  if (error) throw new Error(error.message || 'PDF conversion failed.');
+  if (error) {
+    const detail = error.message || 'The PDF conversion request failed.';
+    const errorName = (error as { name?: string }).name || '';
+    const status = (error as { context?: { status?: number } }).context?.status;
+    if (status === 404 || status === 503 || /FunctionsFetchError|FunctionsRelayError|Failed to fetch|NetworkError/i.test(`${errorName} ${detail}`)) {
+      throw new Error('BLACK could not reach the PDF processing service. Deploy the Supabase Edge Function with: supabase functions deploy process-document, then check that the app is connected to the same Supabase project.');
+    }
+    throw new Error(detail);
+  }
   if (!data || typeof data.text !== 'string') throw new Error('The PDF processor returned an invalid response.');
   return data as PdfImportResult;
 }

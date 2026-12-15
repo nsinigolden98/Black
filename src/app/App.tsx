@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/BrandMark';
 import {Navigate,Route,Routes,useParams} from 'react-router-dom';
 import {useEffect,useRef,useState} from 'react';
 import {Capacitor} from '@capacitor/core';
@@ -63,7 +64,7 @@ export default function App(){
   return()=>{main.removeEventListener('touchstart',onStart);main.removeEventListener('touchmove',onMove);main.removeEventListener('touchend',onEnd);main.removeEventListener('touchcancel',onCancel);if(finishTimer)window.clearTimeout(finishTimer);};
  },[user?.id]);
  if(!isSupabaseConfigured)return <SetupNotice/>;
- if(loading||!minimumSplashDone)return <div className="boot-screen"><img src="/brand/black-splash-animated.png" alt="BLACK — Innovation Platform loading"/></div>;
+ if(loading||!minimumSplashDone)return <div className="boot-screen" role="status" aria-label="BLACK is loading"><BrandMark className="boot-brand-mark"/><span>BLACK</span><i/></div>;
  if(user&&profile&&profile.account_status&&profile.account_status!=='active')return <AccountRestricted/>;
  return <>
   <Routes>

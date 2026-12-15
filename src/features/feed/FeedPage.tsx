@@ -1,17 +1,14 @@
 import type {FormEvent} from 'react';
 import {useCallback, useEffect, useState} from 'react';
-import {Link,useNavigate} from 'react-router-dom';
-import {Heart, MessageCircle, Bookmark, LoaderCircle, X, Send, Share2, Repeat2, MessageSquareQuote, Eye} from 'lucide-react';
+import {Link,useNavigate,useSearchParams} from 'react-router-dom';
+import {Heart, MessageCircle, Bookmark, LoaderCircle, X, Send, Share2, Repeat2, MessageSquareQuote, Eye, ArrowLeft} from 'lucide-react';
 import {useAuth} from '@/app/AuthProvider';
 import {requireSupabase} from '@/lib/supabase';
 import {toggleLike, toggleBookmark, signedMediaMany} from '@/lib/data';
-import { StoryRail } from '@/features/storybook/components/StoryRail';
-import { StoryComposer } from '@/features/storybook/stories/StoryComposer';
-import { StoryViewer } from '@/features/storybook/stories/StoryViewer';
+import { StatusStories } from '@/features/status/StatusStories';
 import { BookFeedCard } from '@/features/storybook/components/BookFeedCard';
 import { listPublishedBooks } from '@/features/storybook/services/storybookService';
-import { listSocialStories } from '@/features/storybook/services/storybookService';
-import type { BlackSocialStory } from '@/types/story';
+
 import { getRecentlySeenPostIds, recordPostImpression, recordPostView, getPostViewCounts } from './services/impressionService';
 import { scoreFeedCandidate } from './services/feedRanking';
 import type {Post} from '@/types/database';
@@ -23,6 +20,7 @@ type FeedPost = Post & {saved?: boolean; reposted?: boolean; repostCount?: numbe
 export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; postId?: string}) {
   const {user} = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -34,10 +32,7 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
   const [tab, setTab] = useState<'for-you'|'following'>('for-you');
   const [offset, setOffset] = useState(0);
   const [cursor, setCursor] = useState<{created_at:string;id:string}|null>(null);
-  const [socialStories, setSocialStories] = useState<BlackSocialStory[]>([]);
   const [bookPublications, setBookPublications] = useState<Array<import('@/types/story').BlackBook & {authorName?:string}>>([]);
-  const [showStoryComposer, setShowStoryComposer] = useState(false);
-  const [activeStory, setActiveStory] = useState<BlackSocialStory | null>(null);
 
   const load = useCallback(async (reset = true) => {
     if (!user) return;
@@ -176,19 +171,24 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
     let active = true;
     async function loadStories() {
       try {
-        const [items, books] = await Promise.all([listSocialStories(30), listPublishedBooks(8)]);
-        const paths = items.map(item => item.cover_path);
+        const books = await listPublishedBooks(8);
         const authorIds=[...new Set(books.map(book=>book.author_id))];const{data:authorRows}=authorIds.length?await requireSupabase().from('profiles').select('id,display_name').in('id',authorIds):{data:[]};const authorMap=new Map((authorRows||[]).map(person=>[person.id,person.display_name]));
         const bookPaths = books.map(book => book.cover_path).filter((path): path is string => !!path);
-        const [urls, bookUrls] = await Promise.all([paths.length ? signedMediaMany(paths) : Promise.resolve([]), bookPaths.length ? signedMediaMany(bookPaths) : Promise.resolve([])]);
+        const bookUrls = bookPaths.length ? await signedMediaMany(bookPaths) : [];
         let bookIndex = 0;
-        if (active) { setSocialStories(items.map((item, index) => ({ ...item, cover_path: urls[index] || item.cover_path }))); setBookPublications(books.map(book => ({ ...book, authorName:authorMap.get(book.author_id)||'BLACK author', cover_path: book.cover_path ? bookUrls[bookIndex++] : null }))); }
-      } catch { if (active) setSocialStories([]); }
+        if (active) { setBookPublications(books.map(book => ({ ...book, authorName:authorMap.get(book.author_id)||'BLACK author', cover_path: book.cover_path ? bookUrls[bookIndex++] : null }))); }
+      } catch { /* Keep the feed usable if publication discovery is unavailable. */ }
     }
     void loadStories();
     return () => { active = false; };
   }, [user?.id]);
 
+  useEffect(() => {
+    if (searchParams.get('createStory') === '1') {
+      window.dispatchEvent(new CustomEvent('black:open-status-composer'));
+      setSearchParams(params => { params.delete('createStory'); return params; }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   async function like(post: FeedPost) {
     if (!user) return;
@@ -239,8 +239,8 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
 
   const heading = savedOnly ? 'Saved posts' : postId ? 'Post' : 'Home';
   return <>
-    {(savedOnly||postId)&&<header className="page-header"><div><p className="eyebrow">{savedOnly ? 'YOUR COLLECTION' : 'POST DETAILS'}</p><h1>{heading}</h1></div></header>}
-    {!savedOnly && !postId && <StoryRail stories={socialStories} onCreate={() => setShowStoryComposer(true)} onOpen={story => setActiveStory(story)}/>}
+    {(savedOnly||postId)&&<header className="page-header">{postId&&<button type="button" className="secondary-button" onClick={()=>{if(window.history.length>1)navigate(-1);else navigate('/profile');}}><ArrowLeft size={15}/> Back</button>}<div><p className="eyebrow">{savedOnly ? 'YOUR COLLECTION' : 'POST DETAILS'}</p><h1>{heading}</h1></div></header>}
+    {!savedOnly && !postId && <StatusStories/>}
     {!savedOnly && !postId && bookPublications.length>0 && <section className="black-feed-publications"><div className="black-feed-publications-heading"><div><span className="black-eyebrow">FROM STORYBOOK</span><h2>Ideas worth exploring</h2></div><Link to="/storybook">Explore all →</Link></div><div>{bookPublications.map(book=><BookFeedCard key={book.id} book={book} authorName={book.authorName} onOpen={()=>navigate(`/storybook/books/${book.id}`)}/>)}</div></section>}
     {!savedOnly && !postId && <div className="feed-tabs"><button className={tab==='for-you'?'selected':''} onClick={() => setTab('for-you')}>For you</button><button className={tab==='following'?'selected':''} onClick={() => setTab('following')}>Following</button></div>}
     
@@ -251,8 +251,6 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
       <div className="post-actions"><button className={post.likes?.some(item => item.user_id === user?.id) ? 'liked' : ''} onClick={() => void like(post)} aria-label="Like post"><Heart size={18}/><span>{post.likes?.length || 0}</span></button><button onClick={() => setCommentPost(post)}><MessageCircle size={18}/><span>{post.comments?.length || 0}</span></button><button className={post.reposted?'reposted':''} onClick={()=>void repost(post)} title={post.reposted?'Undo repost':'Repost'}><Repeat2 size={18}/><span>{post.repostCount||0}</span></button><button onClick={()=>{setQuotePost(post);setQuoteText('');}} title="Quote post"><MessageSquareQuote size={17}/></button><span className="post-view-count" title="Qualified views" aria-label={`${post.viewCount||0} views`}><Eye size={17}/><span>{post.viewCount||0}</span></span><button onClick={() => void sharePost(post)} title="Share post"><Share2 size={18}/><span>Share</span></button><button className={post.saved ? 'saved' : ''} onClick={() => void bookmark(post)} title={post.saved ? 'Remove bookmark' : 'Save post'} aria-label={post.saved ? 'Remove bookmark' : 'Save post'}><Bookmark size={18} fill={post.saved ? 'currentColor' : 'none'}/></button></div>
     </article>)}
     {!loading && !postId && hasMore && posts.length > 0 && <div className="load-more"><button className="secondary-button" disabled={loadingMore} onClick={() => void load(false)}>{loadingMore ? 'Loading…' : 'Load more posts'}</button></div>}
-    {showStoryComposer && <StoryComposer onClose={() => setShowStoryComposer(false)} onCreated={() => { void listSocialStories(30).then(async items => { const urls=items.length?await signedMediaMany(items.map(item=>item.cover_path)):[];setSocialStories(items.map((item,index)=>({...item,cover_path:urls[index]||item.cover_path}))); }); }}/>}
-    {activeStory && <StoryViewer story={activeStory} coverUrl={activeStory.cover_path} onClose={() => setActiveStory(null)}/>}
     {commentPost && <CommentsPanel post={commentPost} onClose={() => setCommentPost(null)}/>}
     {quotePost&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setQuotePost(null);}}><section className="composer-modal"><header><b>Quote this post</b><button className="icon-button" onClick={()=>setQuotePost(null)} aria-label="Close"><X/></button></header><form className="modal-form" onSubmit={event=>{event.preventDefault();void repost(quotePost,quoteText.trim());}}><textarea value={quoteText} onChange={event=>setQuoteText(event.target.value)} rows={4} maxLength={12000} placeholder="Add your perspective…"/><blockquote className="quoted-post">{quotePost.content}</blockquote><button className="primary-button" disabled={!quoteText.trim()}>Publish quote</button></form></section></div>}
   </>;

@@ -1,7 +1,7 @@
 import type {ChangeEvent, FormEvent} from 'react';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate, useSearchParams} from 'react-router-dom';
-import {ArrowLeft, Camera, ImagePlus, LoaderCircle, Trash2, X} from 'lucide-react';
+import {ArrowLeft, Camera, ImagePlus, LoaderCircle, Trash2, X, CirclePlus} from 'lucide-react';
 import {useAuth} from '@/app/AuthProvider';
 import { ImageEditor } from '@/features/publishing/components/ImageEditor';
 import {requireSupabase} from '@/lib/supabase';
@@ -75,7 +75,7 @@ export function CreatePost({communityId: suppliedCommunityId}: {communityId?: st
     finally{setBusy(false);}
   }
   return <section className="create-page">
-    <header className="page-header create-page-header"><button type="button" className="icon-button" onClick={()=>navigate(-1)} aria-label="Go back"><ArrowLeft/></button><div><p className="eyebrow">{communityId?'COMMUNITY CONTRIBUTION':'SHARE WITH THE BLACK NETWORK'}</p><h1>Create a post</h1></div><span className="create-step">01 / 01</span></header>
+    <header className="page-header create-page-header"><button type="button" className="icon-button" onClick={()=>navigate(-1)} aria-label="Go back"><ArrowLeft/></button><div><p className="eyebrow">{communityId?'COMMUNITY CONTRIBUTION':'SHARE WITH THE BLACK NETWORK'}</p><h1>Create a post</h1></div><button type="button" className="secondary-button" onClick={()=>navigate("/home?createStory=1") }><CirclePlus size={15}/> Add a status</button><span className="create-step">01 / 01</span></header>
     <form className="create-workspace" onSubmit={submit}>
       <div className="create-editor-main">
         <div className="create-author"><div className="avatar">{profile?.display_name?.[0]||' '}</div><div><b>{profile?.display_name||'Your profile'}</b><small>@{profile?.username||'member'} · Public audience</small></div></div>
