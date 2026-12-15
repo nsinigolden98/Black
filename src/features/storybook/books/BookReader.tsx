@@ -99,14 +99,19 @@ export function BookReader() {
 
   useEffect(() => {
     if (!user || !chapter) return;
+
+    // Capture the narrowed values before entering the async function.
+    // TypeScript cannot assume `user` remains non-null across that closure.
+    const readerId = user.id;
+    const chapterId = chapter.id;
     let active = true;
 
     async function restoreProgress() {
       const { data, error: progressError } = await requireSupabase()
         .from('black_storybook_reading_progress')
         .select('progress_percent')
-        .eq('reader_id', user.id)
-        .eq('chapter_id', chapter.id)
+        .eq('reader_id', readerId)
+        .eq('chapter_id', chapterId)
         .maybeSingle();
 
       if (!active || progressError || !data || data.progress_percent <= 0) return;
