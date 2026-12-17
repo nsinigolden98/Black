@@ -10,7 +10,7 @@ import {disableCurrentPushToken} from '@/lib/push';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 
 const links=[['/',Home,'Home'],['/storybook',BookOpen,'Storybook'],['/explore',Compass,'Explore'],['/communities',Users,'Communities'],['/opportunities',Lightbulb,'Opportunities'],['/messages',Mail,'Messages'],['/notifications',Bell,'Notifications'],['/profile',UserRound,'Profile'],['/settings',Settings,'Settings']] as const;
-const mobileLinks=[['/',Home,'Home'],['/explore',Compass,'Explore'],['/storybook',BookOpen,'Storybook'],['/messages',Mail,'Messages'],['/profile',UserRound,'Profile']] as const;
+const mobileLinks=[['/',Home,'Home'],['/explore',Compass,'Explore'],['/communities',Users,'Communities'],['/storybook',BookOpen,'Storybook'],['/messages',Mail,'Messages'],['/profile',UserRound,'Profile']] as const;
 
 export function Shell({children,refreshKey=0}:{children:ReactNode;refreshKey?:number}){
   const{profile,user}=useAuth();const location=useLocation();const[avatar,setAvatar]=useState('');const[search,setSearch]=useState('');const[menuOpen,setMenuOpen]=useState(false);const[unread,setUnread]=useState(0);const[announcement,setAnnouncement]=useState('');const[toast,setToast]=useState('');const[signingOut,setSigningOut]=useState(false);const nav=useNavigate();

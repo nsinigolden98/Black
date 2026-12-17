@@ -80,6 +80,8 @@ export function StatusStories() {
     const refresh = () => {
       void load().catch(reason => {
         if (active) setError(reason instanceof Error ? reason.message : 'Could not load status stories.');
+      }).finally(() => {
+        if(active)window.dispatchEvent(new CustomEvent('black:startup-section-ready',{detail:'status'}));
       });
     };
     refresh();

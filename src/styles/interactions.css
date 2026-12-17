@@ -77,3 +77,126 @@
 
 /* Animated BLACK mark used by the mobile pull-to-refresh indicator. */
 .pull-refresh-indicator .pull-refresh-brand{width:22px;height:22px;animation:black-mark-breathe 1s ease-in-out infinite}
+
+
+/* Native-only startup scene; the React page is rendered only by Capacitor. */
+.black-native-splash{
+  position:fixed;
+  inset:0;
+  z-index:10000;
+  display:grid;
+  place-items:center;
+  min-height:100dvh;
+  padding:24px;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 42%,#12375b 0%,#0a1727 34%,#070b12 72%);
+  color:#e6f3ff;
+}
+.black-native-splash:before,
+.black-native-splash:after{
+  position:absolute;
+  width:min(78vw,430px);
+  aspect-ratio:1;
+  content:"";
+  border:1px solid #69baff16;
+  border-radius:50%;
+  pointer-events:none;
+}
+.black-native-splash:after{width:min(58vw,320px);border-color:#69baff24}
+.black-native-splash-content{
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:13px;
+}
+.black-native-splash-mark{
+  width:88px;
+  height:88px;
+  filter:drop-shadow(0 0 26px #258bff66);
+  animation:black-native-breathe 2s ease-in-out infinite;
+}
+.black-native-splash-wordmark{
+  font:800 16px Manrope,sans-serif;
+  letter-spacing:.34em;
+  padding-left:.34em;
+}
+.black-native-splash-content p{
+  margin:2px 0 8px;
+  color:#93abc4;
+  font-size:11px;
+  letter-spacing:.04em;
+}
+.black-native-splash-progress{
+  width:92px;
+  height:2px;
+  overflow:hidden;
+  border-radius:4px;
+  background:#203b56;
+}
+.black-native-splash-progress i{
+  display:block;
+  width:42%;
+  height:100%;
+  border-radius:inherit;
+  background:linear-gradient(90deg,#398fe4,#c1e6ff);
+  animation:black-native-progress 1.4s ease-in-out infinite;
+}
+@keyframes black-native-breathe{
+  0%,100%{transform:scale(.96);opacity:.88}
+  50%{transform:scale(1.04);opacity:1}
+}
+@keyframes black-native-progress{
+  0%{transform:translateX(-110%)}
+  100%{transform:translateX(250%)}
+}
+
+/* Shared pull gesture indicator used only inside authenticated app routes. */
+.black-pull-indicator{
+  position:fixed;
+  top:calc(7px + env(safe-area-inset-top));
+  left:50%;
+  z-index:999;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:43px;
+  padding:8px 14px;
+  border:1px solid #365b7c;
+  border-radius:24px;
+  background:color-mix(in srgb,#0d1b2b 94%,transparent);
+  color:#d9edff;
+  box-shadow:0 12px 30px #0008,0 0 18px #168fff30;
+  backdrop-filter:blur(18px);
+  white-space:nowrap;
+  font-size:11px;
+  font-weight:700;
+  pointer-events:none;
+  will-change:transform;
+}
+.black-pull-indicator-mark{
+  width:24px;
+  height:24px;
+  border:0;
+  background:none;
+  box-shadow:none;
+  animation:black-pull-orbit 1.1s linear infinite;
+}
+.black-pull-indicator.is-refreshing .black-pull-indicator-mark{animation-duration:.65s}
+@keyframes black-pull-orbit{to{transform:rotate(360deg)}}
+.profile-load-more{
+  grid-column:1/-1;
+  display:grid;
+  place-items:center;
+  min-height:46px;
+  color:var(--muted);
+  font-size:11px;
+}
+@media(prefers-reduced-motion:reduce){
+  .black-native-splash-mark,.black-native-splash-progress i,.black-pull-indicator-mark{animation:none!important}
+}
+
+.feed-tabs{position:sticky;top:76px;z-index:35;background:var(--bg)}
+@media(max-width:700px){.feed-tabs{top:calc(62px + env(safe-area-inset-top))}}

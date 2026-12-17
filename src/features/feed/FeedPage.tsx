@@ -1,5 +1,5 @@
 import type {FormEvent} from 'react';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {Link,useNavigate,useSearchParams} from 'react-router-dom';
 import {Heart, MessageCircle, Bookmark, LoaderCircle, X, Send, Share2, Repeat2, MessageSquareQuote, Eye, ArrowLeft} from 'lucide-react';
 import {useAuth} from '@/app/AuthProvider';
@@ -14,7 +14,7 @@ import { scoreFeedCandidate } from './services/feedRanking';
 import type {Post} from '@/types/database';
 import {VerifiedBadge} from '@/components/VerifiedBadge';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 2;
 type FeedPost = Post & {saved?: boolean; reposted?: boolean; repostCount?: number; viewCount?:number; quoted_post_id?:string|null; quotedPost?:any};
 
 export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; postId?: string}) {
@@ -33,6 +33,8 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
   const [offset, setOffset] = useState(0);
   const [cursor, setCursor] = useState<{created_at:string;id:string}|null>(null);
   const [bookPublications, setBookPublications] = useState<Array<import('@/types/story').BlackBook & {authorName?:string}>>([]);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const initialLoadReported = useRef(false);
 
   const load = useCallback(async (reset = true) => {
     if (!user) return;
@@ -133,10 +135,28 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
       else if (rows.length) { const last = rows[rows.length - 1]; setCursor({ created_at: last.created_at, id: last.id }); }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load posts.');
-    } finally { setLoading(false); setLoadingMore(false); }
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+      if (!initialLoadReported.current) {
+        initialLoadReported.current = true;
+        window.dispatchEvent(new CustomEvent('black:startup-section-ready',{detail:'feed'}));
+      }
+    }
   }, [user?.id, tab, savedOnly, offset, cursor, postId]);
 
   useEffect(() => { setOffset(0); setCursor(null); setHasMore(true); void load(true); }, [user?.id, tab, savedOnly, postId]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    const root = document.querySelector<HTMLElement>('.main-column');
+    if (!sentinel || !root || loading || loadingMore || !hasMore || !posts.length || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void load(false);
+    }, { root, rootMargin: '420px 0px', threshold: 0 });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, posts.length, load]);
 
 
   useEffect(() => {
@@ -171,13 +191,19 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
     let active = true;
     async function loadStories() {
       try {
-        const books = await listPublishedBooks(8);
+        const books = await listPublishedBooks(2);
         const authorIds=[...new Set(books.map(book=>book.author_id))];const{data:authorRows}=authorIds.length?await requireSupabase().from('profiles').select('id,display_name').in('id',authorIds):{data:[]};const authorMap=new Map((authorRows||[]).map(person=>[person.id,person.display_name]));
         const bookPaths = books.map(book => book.cover_path).filter((path): path is string => !!path);
         const bookUrls = bookPaths.length ? await signedMediaMany(bookPaths) : [];
         let bookIndex = 0;
-        if (active) { setBookPublications(books.map(book => ({ ...book, authorName:authorMap.get(book.author_id)||'BLACK author', cover_path: book.cover_path ? bookUrls[bookIndex++] : null }))); }
-      } catch { /* Keep the feed usable if publication discovery is unavailable. */ }
+        if (active) {
+          setBookPublications(books.map(book => ({ ...book, authorName:authorMap.get(book.author_id)||'BLACK author', cover_path: book.cover_path ? bookUrls[bookIndex++] : null })));
+          window.dispatchEvent(new CustomEvent('black:startup-section-ready',{detail:'books'}));
+        }
+      } catch {
+        /* Keep the feed usable if publication discovery is unavailable. */
+        if(active)window.dispatchEvent(new CustomEvent('black:startup-section-ready',{detail:'books'}));
+      }
     }
     void loadStories();
     return () => { active = false; };
@@ -250,7 +276,7 @@ export function FeedPage({savedOnly = false, postId}: {savedOnly?: boolean; post
       {post.intent!=='Repost'&&<p className="post-content">{post.content}</p>}{post.quotedPost&&<div className="quoted-post-card"><b>{post.quotedPost.profiles?.display_name||'BLACK member'} {(post.quotedPost.profiles as any)?.is_verified&&<VerifiedBadge/>} <small>@{post.quotedPost.profiles?.username||'member'}</small></b><p>{post.quotedPost.content}</p></div>}{post.post_media?.length ? <div className={`post-media count-${Math.min(post.post_media.length,3)}`}>{post.post_media.map(media => <img key={media.id} src={media.url} alt="Post attachment" loading="lazy" decoding="async"/>)}</div> : null}
       <div className="post-actions"><button className={post.likes?.some(item => item.user_id === user?.id) ? 'liked' : ''} onClick={() => void like(post)} aria-label="Like post"><Heart size={18}/><span>{post.likes?.length || 0}</span></button><button onClick={() => setCommentPost(post)}><MessageCircle size={18}/><span>{post.comments?.length || 0}</span></button><button className={post.reposted?'reposted':''} onClick={()=>void repost(post)} title={post.reposted?'Undo repost':'Repost'}><Repeat2 size={18}/><span>{post.repostCount||0}</span></button><button onClick={()=>{setQuotePost(post);setQuoteText('');}} title="Quote post"><MessageSquareQuote size={17}/></button><span className="post-view-count" title="Qualified views" aria-label={`${post.viewCount||0} views`}><Eye size={17}/><span>{post.viewCount||0}</span></span><button onClick={() => void sharePost(post)} title="Share post"><Share2 size={18}/><span>Share</span></button><button className={post.saved ? 'saved' : ''} onClick={() => void bookmark(post)} title={post.saved ? 'Remove bookmark' : 'Save post'} aria-label={post.saved ? 'Remove bookmark' : 'Save post'}><Bookmark size={18} fill={post.saved ? 'currentColor' : 'none'}/></button></div>
     </article>)}
-    {!loading && !postId && hasMore && posts.length > 0 && <div className="load-more"><button className="secondary-button" disabled={loadingMore} onClick={() => void load(false)}>{loadingMore ? 'Loading…' : 'Load more posts'}</button></div>}
+    {!loading && !postId && hasMore && posts.length > 0 && <div className="load-more" ref={loadMoreRef}><button className="secondary-button" disabled={loadingMore} onClick={() => void load(false)}>{loadingMore ? 'Loading…' : 'Load more posts'}</button></div>}
     {commentPost && <CommentsPanel post={commentPost} onClose={() => setCommentPost(null)}/>}
     {quotePost&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setQuotePost(null);}}><section className="composer-modal"><header><b>Quote this post</b><button className="icon-button" onClick={()=>setQuotePost(null)} aria-label="Close"><X/></button></header><form className="modal-form" onSubmit={event=>{event.preventDefault();void repost(quotePost,quoteText.trim());}}><textarea value={quoteText} onChange={event=>setQuoteText(event.target.value)} rows={4} maxLength={12000} placeholder="Add your perspective…"/><blockquote className="quoted-post">{quotePost.content}</blockquote><button className="primary-button" disabled={!quoteText.trim()}>Publish quote</button></form></section></div>}
   </>;
