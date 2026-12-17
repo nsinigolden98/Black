@@ -1,7 +1,6 @@
 import { BrandMark } from '@/components/BrandMark';
 import {Navigate,Route,Routes,useParams} from 'react-router-dom';
 import {useEffect,useRef,useState} from 'react';
-import {Capacitor} from '@capacitor/core';
 import {useAuth} from './AuthProvider';
 import {Shell} from '@/components/Shell';
 import {AuthPage} from '@/features/auth/AuthPage';
@@ -28,50 +27,77 @@ import {isSupabaseConfigured} from '@/lib/supabase';
 import {SetupNotice} from '@/components/SetupNotice';
 
 export default function App(){
- const{user,loading,profile}=useAuth();const[refreshKey,setRefreshKey]=useState(0);const[pullDistance,setPullDistance]=useState(0);const[pullRefreshing,setPullRefreshing]=useState(false);const refreshingRef=useRef(false);
+ const{user,loading,profile}=useAuth();const[minimumSplashDone,setMinimumSplashDone]=useState(false);const[refreshKey,setRefreshKey]=useState(0);const[pullDistance,setPullDistance]=useState(0);const[pullRefreshing,setPullRefreshing]=useState(false);const refreshingRef=useRef(false);
+ useEffect(()=>{const timer=window.setTimeout(()=>setMinimumSplashDone(true),900);return()=>window.clearTimeout(timer);},[]);
  useEffect(()=>{
   if(!user||!window.matchMedia('(max-width: 700px)').matches)return;
   const main=document.querySelector<HTMLElement>('.main-column');
   if(!main)return;
-  let startY=0;let distance=0;let pulling=false;let indicatorShown=false;let finishTimer:number|undefined;
+  let startY=0;
+  let distance=0;
+  let pulling=false;
+  let finishTimer:number|undefined;
+
   const onStart=(event:TouchEvent)=>{
    if(refreshingRef.current||event.touches.length!==1||main.scrollTop>1)return;
-   const target=event.target as HTMLElement|null;
+   const target=event.target instanceof Element?event.target:null;
    if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],.profile-posts,.messages-layout,.chat-messages,.comments-list,.composer-modal,[data-no-pull-refresh]'))return;
-   startY=event.touches[0].clientY;distance=0;pulling=true;indicatorShown=false;
+   startY=event.touches[0].clientY;
+   distance=0;
+   pulling=true;
+   setPullDistance(0);
   };
+
   const onMove=(event:TouchEvent)=>{
    if(!pulling||event.touches.length!==1)return;
-   if(main.scrollTop>1){pulling=false;distance=0;return;}
-   distance=Math.max(0,event.touches[0].clientY-startY);
-   if(distance<0){pulling=false;distance=0;return;}
-   if(distance>=12){indicatorShown=true;setPullDistance(Math.min(distance,96));}
+   if(main.scrollTop>1){pulling=false;distance=0;setPullDistance(0);return;}
+   const nextDistance=event.touches[0].clientY-startY;
+   if(nextDistance<=0){pulling=false;distance=0;setPullDistance(0);return;}
+   distance=Math.min(nextDistance,140);
+   if(event.cancelable)event.preventDefault();
+   setPullDistance(distance);
   };
+
   const finish=(cancelled=false)=>{
-   if(!pulling)return;pulling=false;
+   if(!pulling)return;
+   pulling=false;
    if(!cancelled&&distance>=88&&!refreshingRef.current){
-    refreshingRef.current=true;setPullRefreshing(true);
-    const preservedScrollTop=main.scrollTop;
+    refreshingRef.current=true;
+    setPullRefreshing(true);
+    setPullDistance(88);
     finishTimer=window.setTimeout(()=>{
-     setRefreshKey(value=>value+1);setPullRefreshing(false);setPullDistance(0);refreshingRef.current=false;
-     window.requestAnimationFrame(()=>{main.scrollTop=preservedScrollTop;});
-    },450);
-   }else if(indicatorShown)setPullDistance(0);
-   distance=0;indicatorShown=false;
+     setRefreshKey(value=>value+1);
+     setPullRefreshing(false);
+     setPullDistance(0);
+     refreshingRef.current=false;
+    },550);
+   }else{
+    setPullDistance(0);
+   }
+   distance=0;
   };
-  const onEnd=()=>finish(false);const onCancel=()=>finish(true);
+
+  const onEnd=()=>finish(false);
+  const onCancel=()=>finish(true);
   main.addEventListener('touchstart',onStart,{passive:true});
-  main.addEventListener('touchmove',onMove,{passive:true});
+  main.addEventListener('touchmove',onMove,{passive:false});
   main.addEventListener('touchend',onEnd,{passive:true});
   main.addEventListener('touchcancel',onCancel,{passive:true});
-  return()=>{main.removeEventListener('touchstart',onStart);main.removeEventListener('touchmove',onMove);main.removeEventListener('touchend',onEnd);main.removeEventListener('touchcancel',onCancel);if(finishTimer)window.clearTimeout(finishTimer);};
+  return()=>{
+   main.removeEventListener('touchstart',onStart);
+   main.removeEventListener('touchmove',onMove);
+   main.removeEventListener('touchend',onEnd);
+   main.removeEventListener('touchcancel',onCancel);
+   if(finishTimer)window.clearTimeout(finishTimer);
+   refreshingRef.current=false;
+  };
  },[user?.id]);
  if(!isSupabaseConfigured)return <SetupNotice/>;
- if(loading)return <div className="boot-screen" role="status" aria-label="BLACK is loading"><BrandMark className="boot-brand-mark"/><span>BLACK</span><i/></div>;
+ if(loading||!minimumSplashDone)return <div className="boot-screen" role="status" aria-label="BLACK is loading"><BrandMark className="boot-brand-mark"/><span>BLACK</span><i/></div>;
  if(user&&profile&&profile.account_status&&profile.account_status!=='active')return <AccountRestricted/>;
  return <>
   <Routes>
-  <Route path="/" element={user?(profile?.username?<Shell refreshKey={refreshKey}><FeedPage/></Shell>:<OnboardingPage/>):(Capacitor.isNativePlatform()?<Navigate to="/login" replace/>:<LandingPage/>)}/>
+  <Route path="/" element={user?(profile?.username?<Shell refreshKey={refreshKey}><FeedPage/></Shell>:<OnboardingPage/>):<LandingPage/>}/>
   <Route path="/login" element={user?<Navigate to="/" replace/>:<AuthPage initialMode="login"/>}/>
   <Route path="/signup" element={user?<Navigate to="/" replace/>:<AuthPage initialMode="signup"/>}/>
   <Route path="/download" element={<DownloadPage/>}/>
@@ -80,7 +106,7 @@ export default function App(){
   <Route path="/admin" element={user?(profile?.username?(profile?.is_verified?<Shell refreshKey={refreshKey}><AdminPage/></Shell>:<Navigate to="/" replace/>):<OnboardingPage/>):<Navigate to="/login?next=%2Fadmin" replace/>}/>
   <Route path="*" element={!user?<Navigate to="/" replace/>:!profile?.username?<OnboardingPage/>:<Shell refreshKey={refreshKey}><AuthenticatedRoutes/></Shell>}/>
   </Routes>
-  {(pullDistance>12||pullRefreshing)&&<div className={`pull-refresh-indicator ${pullRefreshing?'is-refreshing':''}`} role="status"><BrandMark className="pull-refresh-mark"/><span>{pullRefreshing?'Refreshing BLACK…':pullDistance>=88?'Release to refresh':'Pull to refresh'}</span></div>}
+  {(pullDistance>12||pullRefreshing)&&<div className="pull-refresh-indicator" role="status"><BrandMark className="pull-refresh-brand"/><span>{pullRefreshing?'Refreshing BLACK…':pullDistance>=88?'Release to refresh':'Pull to refresh'}</span></div>}
  </>;
 }
 function AuthenticatedRoutes(){return <Routes><Route path="/home" element={<FeedPage/>}/><Route path="/create" element={<CreatePost/>}/><Route path="/storybook" element={<StorybookPage/>}/><Route path="/storybook/editor" element={<BookEditor/>}/><Route path="/storybook/books/:bookId" element={<BookDetailPage/>}/><Route path="/storybook/books/:bookId/read" element={<BookReader/>}/><Route path="/post/:postId" element={<PostRoute/>}/><Route path="/bookmarks" element={<Navigate to="/profile?tab=saved" replace/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/communities" element={<CommunitiesPage/>}/><Route path="/opportunities" element={<OpportunitiesPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/profile/:username" element={<ProfilePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes>}
